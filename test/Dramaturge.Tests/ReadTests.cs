@@ -238,12 +238,15 @@ public class ReadTests
         Assert.Contains(session.RemoteEnd.CommandsFor("script.callFunction"), call => ((string?)call["params"]!["functionDeclaration"])!.Contains("element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })"));
     }
 
-    [Fact]
-    public async Task ScreenshotInAFrameTheBrowserCannotCaptureWaitsForTheElementToBeInViewOfItsFrames()
+    // The element is below its frames, then beside them.
+    [Theory]
+    [InlineData(10, 150, 50, 170)]
+    [InlineData(250, 10, 300, 20)]
+    public async Task ScreenshotInAFrameTheBrowserCannotCaptureWaitsForTheElementToBeInViewOfItsFrames(double left, double top, double right, double bottom)
     {
         (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
-        Frame frame = await AnswerNestedFramesAsync(driver, session, page, Object(new JsonField("left", Number(10)), new JsonField("top", Number(150)), new JsonField("right", Number(50)), new JsonField("bottom", Number(170))));
+        Frame frame = await AnswerNestedFramesAsync(driver, session, page, Object(new JsonField("left", Number(left)), new JsonField("top", Number(top)), new JsonField("right", Number(right)), new JsonField("bottom", Number(bottom))));
         session.RemoteEnd.FailWith("browsingContext.captureScreenshot", "unsupported operation", "Non-top-level 'context' is currently not supported");
 
         Task<byte[]> screenshot = frame.Locate(new CssLocator("div")).ScreenshotAsync(timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);

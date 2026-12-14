@@ -127,6 +127,7 @@ public sealed class McpTests : IAsyncLifetime
         ToolAnswer open = await host.AskAsync("open", new Dictionary<string, object?>() { ["url"] = "https://example.com/" });
         this.page.Snapshot += "\n- listitem [ref=e3]: Added";
         ToolAnswer click = await host.AskAsync("click", new Dictionary<string, object?>() { ["ref"] = "e2" });
+        ToolAnswer doubleClick = await host.AskAsync("click", new Dictionary<string, object?>() { ["ref"] = "e2", ["double"] = true, ["snapshot"] = false });
         ToolAnswer missing = await host.AskAsync("click", new Dictionary<string, object?>() { ["ref"] = "e9", ["snapshot"] = false });
         ToolAnswer noSession = await host.AskAsync("url", new Dictionary<string, object?>() { ["session"] = "other" });
         ToolAnswer url = await host.AskAsync("url");
@@ -136,6 +137,7 @@ public sealed class McpTests : IAsyncLifetime
         Assert.Equal(["Opened https://example.com/", Start, "Title: Fake title", "- heading \"Welcome\" [level=1] [ref=e1]", "- button \"Add\" [ref=e2]", End], open.Lines);
         Assert.Equal("Clicked e2", click.Lines[0]);
         Assert.Contains("+ - listitem [ref=e3]: Added", click.Lines);
+        Assert.Equal(["Double-clicked e2"], doubleClick.Lines);
         Assert.True(missing.IsError);
         Assert.StartsWith("error[unknown-ref]: ", missing.Lines[0]);
         Assert.True(noSession.IsError);
