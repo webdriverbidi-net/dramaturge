@@ -13,7 +13,7 @@ public class NetStandardCompatibilityTests
 
     private static readonly string FakeBrowserPath = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Dramaturge.FakeBrowser.exe" : "Dramaturge.FakeBrowser");
 
-    // The unit tests run the net10.0 build, so the netstandard2.0-only code runs only here: the process tree kill,
+    // The unit tests run the net11.0 build, so the netstandard2.0-only code runs only here: the process tree kill,
     // the confined executable check, the cache layout marker, the version read's timeout, and the grid header.
     [Fact]
     public async Task NetStandardBuildRunsItsOwnCode()

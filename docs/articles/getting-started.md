@@ -10,7 +10,7 @@ Dramaturge automates Chrome, Firefox, and Edge from .NET. It launches the browse
 dotnet add package Dramaturge
 ```
 
-Dramaturge runs on .NET Standard 2.0 (so on .NET Framework 4.6.2 and later) and .NET 10, and supports native AOT on .NET 10. The [Dramaturge.Browsers](browser-setup.md) package, which downloads and launches browsers, comes with it.
+Dramaturge runs on .NET Standard 2.0 (so on .NET Framework 4.6.2 and later), .NET 10 and .NET 11, and supports native AOT on .NET 10 and .NET 11. The [Dramaturge.Browsers](browser-setup.md) package, which downloads and launches browsers, comes with it.
 
 ## A First Program
 

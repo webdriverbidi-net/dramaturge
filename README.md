@@ -60,7 +60,7 @@ The [documentation](https://webdriverbidi-net.github.io/dramaturge/) has guides 
 
 ## Building
 
-Building requires the .NET 10 SDK:
+Building requires the .NET 11 SDK:
 
     dotnet build Dramaturge.sln
     dotnet test --project test/Dramaturge.Tests

@@ -3,7 +3,7 @@
   <!-- The code samples the Dramaturge articles and package READMEs show, compiled so that they cannot drift from the
        API. docs/tools/validate-doc-regions.sh checks that every sample an article or README shows is here. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <OutputType>Library</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>

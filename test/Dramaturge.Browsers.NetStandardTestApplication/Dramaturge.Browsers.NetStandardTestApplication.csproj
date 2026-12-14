@@ -2,15 +2,15 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <LangVersion>14</LangVersion>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- These references are pinned to the netstandard2.0 builds, so this net10.0 executable loads and runs the
+    <!-- These references are pinned to the netstandard2.0 builds, so this net11.0 executable loads and runs the
          netstandard2.0-only code of Dramaturge.Browsers (see BrowsersScenario.cs) without .NET Framework. -->
     <PackageReference Include="WebDriverBiDi" Version="0.0.64" GeneratePathProperty="true" ExcludeAssets="compile;runtime" />
     <Reference Include="$(PkgWebDriverBiDi)/lib/netstandard2.0/WebDriverBiDi.dll" />
@@ -19,12 +19,10 @@
 
   <ItemGroup>
     <!-- Package dependencies are restored for this project's own framework, not the pinned one, so the polyfills the
-         netstandard2.0 builds need at run time, and net10.0 does not provide or has older, are requested here. -->
+         netstandard2.0 builds need at run time, and net11.0 does not provide, are requested here. -->
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
     <PackageReference Include="Microsoft.Bcl.Memory" Version="11.0.1" />
     <PackageReference Include="Microsoft.Bcl.TimeProvider" Version="11.0.1" />
-    <PackageReference Include="System.Text.Json" Version="11.0.1" />
-    <PackageReference Include="System.Threading.Channels" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

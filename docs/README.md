@@ -13,7 +13,7 @@
   `favicon.ico` rendered from it).
 - `docfx.json`, `toc.yml`, `index.md`, `api/index.md`, and `templates/dramaturge`: the DocFX site, published to
   https://webdriverbidi-net.github.io/dramaturge/. Its API reference is read from the netstandard2.0 builds, and from
-  the net10.0 builds of the test framework packages, which have no other.
+  the net10.0 builds of the test framework packages, which have no netstandard2.0 build.
 
 To build the site, with DocFX pinned in `.config/dotnet-tools.json`, run from the repository root:
 

@@ -3,7 +3,7 @@
   <!-- Real-browser tests of Dramaturge and its command-line tool's sessions. Self-contained, with its own pages and
        helpers, so that it can move with the package. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <LangVersion>latest</LangVersion>
     <RootNamespace>Dramaturge</RootNamespace>
