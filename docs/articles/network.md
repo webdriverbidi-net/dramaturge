@@ -50,7 +50,7 @@ An HTTP Archive (HAR) file holds requests and their responses. Recording a page'
 
 - **Matching:** a request is answered by an entry of its method and URL, a fragment aside. If both the request and entries record a body, an entry with the same body is chosen, a multipart form's being compared without its boundary, which each browser makes anew; otherwise one that records no body, but never one with another body. Of several, the one recorded with the most of the request's headers wins, then the first in the file. An entry answers every request it matches, as often as asked.
 - **Requests without an entry** are aborted, so that a replayed page never reaches the network unseen, unless `NotFound` is `HarNotFound.Fallback`, which passes them to the next route, or the network.
-- **Redirects** are answered as recorded, with their `Location`, and the browser follows them to the next entry, so the page's URL, and a `fetch`'s, are those of the recording.
+- **Redirects** are answered as recorded, with their `Location`, and the browser follows them to the next entry, so the page's URL, and a `fetch`'s, are those of the recording. Chrome sometimes does not stop the request a redirect leads to, which then reaches the network.
 - **Responses** have the recorded status, reason, and headers, a repeated header such as `Set-Cookie` included. The body is given decoded, so the recorded `Content-Encoding` and `Content-Length` are replaced by the body's own length.
 - **Formats:** a `.har` file, with bodies in it or in files beside it, or a `.zip` holding a `.har` and its body files, as Playwright writes them, can be replayed. Recordings are written as `.har` files with the bodies in them.
 
