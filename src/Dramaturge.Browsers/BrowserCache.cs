@@ -46,10 +46,13 @@ public static class BrowserCache
             AddInstallations(installations, options, driverDirectory, Path.GetFileName(driverDirectory), null);
         }
 
-        return [.. installations
-            .OrderBy(installation => installation.Name, StringComparer.Ordinal)
-            .ThenBy(installation => installation.Channel, StringComparer.Ordinal)
-            .ThenBy(installation => installation.Version, StringComparer.Ordinal)];
+        return
+        [
+            .. installations
+                .OrderBy(installation => installation.Name, StringComparer.Ordinal)
+                .ThenBy(installation => installation.Channel, StringComparer.Ordinal)
+                .ThenBy(installation => installation.Version, StringComparer.Ordinal),
+        ];
     }
 
     /// <summary>

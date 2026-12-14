@@ -39,7 +39,7 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3.extensibility.core" Version="3.2.2" />
-    <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.556">
+    <PackageReference Include="StyleCop.Analyzers" Version="1.3.180">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -47,7 +47,6 @@
 
   <ItemGroup>
     <Compile Include="../Dramaturge.Testing.Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
-    <AdditionalFiles Include="../../.stylecop.json" Link=".stylecop.json" />
     <AdditionalFiles Include="../../Dramaturge.snk" />
     <None Include="README.md" Pack="true" PackagePath="/"/>
   </ItemGroup>

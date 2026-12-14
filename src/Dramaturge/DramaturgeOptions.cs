@@ -88,7 +88,11 @@ public sealed class DramaturgeOptions
     /// <exception cref="ArgumentException">Thrown when set to something that is not an attribute name: letters, digits, hyphens, and underscores, starting with a letter or underscore.</exception>
     public string TestIdAttribute
     {
-        get => this.testIdAttribute;
+        get
+        {
+            return this.testIdAttribute;
+        }
+
         init => this.testIdAttribute = value is not null && Regex.IsMatch(value, "^[A-Za-z_][A-Za-z0-9_-]*$")
             ? value
             : throw new ArgumentException($"'{value}' is not an attribute name.", nameof(this.TestIdAttribute));

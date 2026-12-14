@@ -315,14 +315,18 @@ public sealed class Browser
         {
             GetCookiesCommandParameters parameters = new() { Filter = CreateFilter(domain, name), Partition = this.CreatePartition() };
             GetCookiesCommandResult result = await this.Group.Driver.Storage.GetCookiesAsync(parameters, cancellationToken: budget.CancellationToken).ConfigureAwait(false);
-            return (IReadOnlyList<BrowserCookie>)[.. result.Cookies.Select(cookie => new BrowserCookie(cookie.Name, ReadValue(cookie.Value), cookie.Domain)
-            {
-                Path = cookie.Path,
-                HttpOnly = cookie.HttpOnly,
-                Secure = cookie.Secure,
-                SameSite = cookie.SameSite,
-                Expires = cookie.Expires,
-            })];
+            IReadOnlyList<BrowserCookie> cookies =
+            [
+                .. result.Cookies.Select(cookie => new BrowserCookie(cookie.Name, ReadValue(cookie.Value), cookie.Domain)
+                {
+                    Path = cookie.Path,
+                    HttpOnly = cookie.HttpOnly,
+                    Secure = cookie.Secure,
+                    SameSite = cookie.SameSite,
+                    Expires = cookie.Expires,
+                }),
+            ];
+            return cookies;
         });
     }
 

@@ -86,14 +86,17 @@ public static partial class HarGenerator
     // A page for each navigation, named by the URL its redirects ended at.
     private static List<HarPage> BuildPages(List<NetworkRequest> ordered)
     {
-        return [.. ordered.Where(request => request.NavigationId is not null)
-            .GroupBy(request => request.NavigationId!)
-            .Select(navigation => new HarPage
-            {
-                Id = navigation.Key,
-                StartedDateTime = FormatTime(navigation.First().StartedDateTime),
-                Title = navigation.Last().Url,
-            })];
+        return
+        [
+            .. ordered.Where(request => request.NavigationId is not null)
+                .GroupBy(request => request.NavigationId!)
+                .Select(navigation => new HarPage
+                {
+                    Id = navigation.Key,
+                    StartedDateTime = FormatTime(navigation.First().StartedDateTime),
+                    Title = navigation.Last().Url,
+                }),
+        ];
     }
 
     private static string? FindPageId(NetworkRequest request, List<NetworkRequest> ordered, List<HarPage> pages)
@@ -293,13 +296,16 @@ public static partial class HarGenerator
     // Name-value pairs in the URL-encoded form of query strings and form bodies, where "+" is a space.
     private static List<HarNameValuePair> ParsePairs(string encoded)
     {
-        return [.. encoded.Split(['&'], StringSplitOptions.RemoveEmptyEntries).Select(pair =>
-        {
-            int equals = pair.IndexOf('=');
-            string name = equals < 0 ? pair : pair.Substring(0, equals);
-            string value = equals < 0 ? string.Empty : pair.Substring(equals + 1);
-            return new HarNameValuePair { Name = Uri.UnescapeDataString(name.Replace('+', ' ')), Value = Uri.UnescapeDataString(value.Replace('+', ' ')) };
-        })];
+        return
+        [
+            .. encoded.Split(['&'], StringSplitOptions.RemoveEmptyEntries).Select(pair =>
+            {
+                int equals = pair.IndexOf('=');
+                string name = equals < 0 ? pair : pair.Substring(0, equals);
+                string value = equals < 0 ? string.Empty : pair.Substring(equals + 1);
+                return new HarNameValuePair { Name = Uri.UnescapeDataString(name.Replace('+', ' ')), Value = Uri.UnescapeDataString(value.Replace('+', ' ')) };
+            }),
+        ];
     }
 
     private static string? GetHeaderValue(IReadOnlyList<ReadOnlyHeader> headers, string name)
