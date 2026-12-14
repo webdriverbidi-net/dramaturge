@@ -15,8 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="WebDriverBiDi" Version="0.0.63" />
-    <PackageReference Include="WebDriverBiDi.Extensions" Version="0.0.63" />
+    <PackageReference Include="WebDriverBiDi" Version="0.0.64" />
+    <PackageReference Include="WebDriverBiDi.Extensions" Version="0.0.64" />
   </ItemGroup>
 
   <ItemGroup>
