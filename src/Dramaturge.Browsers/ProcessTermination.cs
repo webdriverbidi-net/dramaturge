@@ -36,11 +36,7 @@ internal static class ProcessTermination
         try
         {
             // Checked after subscribing, so an exit between the two cannot be missed.
-            if (process.HasExited)
-            {
-                return true;
-            }
-
+            CompleteIfExited(process, exitedSource);
             using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(timeout);
             Task timeoutTask = Task.Delay(Timeout.Infinite, timeoutSource.Token);
@@ -171,5 +167,14 @@ internal static class ProcessTermination
             // The process has already exited.
         }
 #endif
+    }
+
+    [ExcludeFromCodeCoverage] // Whether the process has exited by now is a race with the process.
+    private static void CompleteIfExited(Process process, TaskCompletionSource<bool> exitedSource)
+    {
+        if (process.HasExited)
+        {
+            exitedSource.TrySetResult(true);
+        }
     }
 }

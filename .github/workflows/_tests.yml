@@ -57,7 +57,7 @@ jobs:
           --results-directory test/coverage --coverlet-file-prefix lcov-dramaturge
 
       - name: Enforce automation library coverage thresholds
-        run: ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage/lcov-dramaturge.*.info
+        run: ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage/lcov-dramaturge.*.info
 
       - name: Test browser management library (with coverage)
         run: >
@@ -67,7 +67,7 @@ jobs:
           --results-directory test/coverage --coverlet-file-prefix lcov-browsers
 
       - name: Enforce browser management coverage thresholds
-        run: ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage/lcov-browsers.*.info
+        run: ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage/lcov-browsers.*.info
 
       - name: Test command-line tool (with coverage)
         run: >
@@ -77,7 +77,7 @@ jobs:
           --results-directory test/coverage --coverlet-file-prefix lcov-tool
 
       - name: Enforce command-line tool coverage thresholds
-        run: ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage/lcov-tool.*.info
+        run: ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage/lcov-tool.*.info
 
       - name: Test xUnit package (with coverage)
         run: >
@@ -124,12 +124,12 @@ jobs:
       - name: Enforce test framework package coverage thresholds
         run: |
           for package in xunit nunit mstest tunit; do
-            ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 "test/coverage/lcov-$package-merged.info"
+            ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 "test/coverage/lcov-$package-merged.info"
           done
 
       - name: Enforce combined coverage thresholds
         run: >
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100
           test/coverage/lcov-dramaturge.*.info
           test/coverage/lcov-browsers.*.info
           test/coverage/lcov-tool.*.info
@@ -240,13 +240,13 @@ jobs:
 
       - name: Enforce coverage thresholds
         run: |
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-dramaturge.*.info
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-browsers.*.info
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-tool.*.info
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-xunit-merged.info
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-nunit-merged.info
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-mstest-merged.info
-          ./scripts/check-lcov-thresholds.sh --min-line 95 --min-branch 95 --min-method 95 test/coverage-debug/lcov-tunit-merged.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-dramaturge.*.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-browsers.*.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-tool.*.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-xunit-merged.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-nunit-merged.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-mstest-merged.info
+          ./scripts/check-lcov-thresholds.sh --min-line 100 --min-branch 100 --min-method 100 test/coverage-debug/lcov-tunit-merged.info
 
   unit-tests-windows:
     name: Unit tests (Windows)
