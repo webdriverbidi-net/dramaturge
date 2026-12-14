@@ -358,24 +358,23 @@ public class CodeRecordingIntegrationTests
         await page.EvaluateAsync<object?>("() => { document.getElementById('done').style.display = 'none'; }", cancellationToken: TestContext.Current.CancellationToken);
         await Expect(page.Locate(new CssLocator("#done"))).ToBeHiddenAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        // The element is removed once the browser has answered the call that describes it to the recording: the log
-        // names each command's ID just before its content, and again with its answer.
+        // The element is removed once the browser has answered the call that describes it to the recording. The ID is
+        // read from the call's own logged content, since commands sent from other threads interleave their log lines.
+        // Chrome's content is the BiDi command encoded within a CDP message, its quotes escaped.
         TaskCompletionSource described = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        string? lastSent = null;
         string? describing = null;
+        const string Quote = @"\\*(?:""|u0022)";
+        Regex sendingPattern = new($@"^SEND >>> .*?\{{{Quote}id{Quote}:(\d+),{Quote}method{Quote}:{Quote}script\.callFunction{Quote}");
         group.Driver.TransportConfiguration.LogLevel = WebDriverBiDiLogLevel.Trace;
         using (group.Driver.OnLogMessage.AddObserver(e =>
         {
-            Match sending = Regex.Match(e.Message, @"^Sending command data for command '[^']+' \(command ID: (\d+)\)");
-            if (sending.Success)
+            string? id = Volatile.Read(ref describing);
+            Match sending = sendingPattern.Match(e.Message);
+            if (id is null && sending.Success && e.Message.Contains("recorder.prepareAssertion", StringComparison.Ordinal))
             {
-                lastSent = sending.Groups[1].Value;
+                Volatile.Write(ref describing, sending.Groups[1].Value);
             }
-            else if (describing is null && e.Message.Contains("recorder.prepareAssertion", StringComparison.Ordinal))
-            {
-                describing = lastSent;
-            }
-            else if (describing is not null && e.Message.StartsWith($"Received result for command 'script.callFunction' (command ID: {describing})", StringComparison.Ordinal))
+            else if (id is not null && e.Message.StartsWith($"Received result for command 'script.callFunction' (command ID: {id})", StringComparison.Ordinal))
             {
                 described.TrySetResult();
             }
