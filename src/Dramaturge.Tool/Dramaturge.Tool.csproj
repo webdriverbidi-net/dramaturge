@@ -42,14 +42,13 @@
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.Core" Version="2.3.0" />
     <PackageReference Include="System.CommandLine" Version="2.0.14" />
-    <PackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.556">
+    <PackageReference Include="StyleCop.Analyzers" Version="1.3.180">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
-    <AdditionalFiles Include="../../.stylecop.json" Link=".stylecop.json" />
     <AdditionalFiles Include="../../Dramaturge.snk" />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <EmbeddedResource Include="Mcp/instructions.md" />

@@ -718,12 +718,15 @@ internal sealed class SessionBrowser : IAsyncDisposable
         lock (this.lockObject)
         {
             List<Page> pages = [.. this.browser.Pages];
-            messages = [.. this.console.Where(entry => all || entry.Number > this.consoleRead).Select(entry => new Dictionary<string, object?>()
-            {
-                ["tab"] = pages.IndexOf(entry.Page) is int index and >= 0 ? index + 1 : null,
-                ["level"] = entry.Level,
-                ["text"] = entry.Text,
-            })];
+            messages =
+            [
+                .. this.console.Where(entry => all || entry.Number > this.consoleRead).Select(entry => new Dictionary<string, object?>()
+                {
+                    ["tab"] = pages.IndexOf(entry.Page) is int index and >= 0 ? index + 1 : null,
+                    ["level"] = entry.Level,
+                    ["text"] = entry.Text,
+                }),
+            ];
             this.consoleRead = this.consoleCount;
         }
 

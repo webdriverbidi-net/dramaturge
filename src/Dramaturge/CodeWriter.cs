@@ -224,10 +224,13 @@ internal static class CodeWriter
     {
         // A driver reports a name such as "chrome"; Chrome launched without one reports its product, such as "Chrome/131.0.6778.85".
         bool Names(string prefix) => browserName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-        return Names("firefox") ? "BrowserLauncher.Configure(BrowserKind.Firefox)"
-            : Names("msedge") || Names("edg") ? "BrowserLauncher.Configure(BrowserKind.Edge)"
-            : Names("chrome") ? "BrowserLauncher.Configure(BrowserKind.Chrome)"
-            : "BrowserLauncher.ConfigureFromEnvironment()";
+        return browserName switch
+        {
+            _ when Names("firefox") => "BrowserLauncher.Configure(BrowserKind.Firefox)",
+            _ when Names("msedge") || Names("edg") => "BrowserLauncher.Configure(BrowserKind.Edge)",
+            _ when Names("chrome") => "BrowserLauncher.Configure(BrowserKind.Chrome)",
+            _ => "BrowserLauncher.ConfigureFromEnvironment()",
+        };
     }
 
     private static IEnumerable<string> Indent(IReadOnlyList<string> statements, string indent)

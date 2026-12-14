@@ -124,10 +124,13 @@ internal sealed class Target
             throw new ArgumentException($"{text}: '{spec}' is too large to be a milestone.");
         }
 
-        TargetSpecKind specKind = spec.Length == 0 ? TargetSpecKind.None
-            : spec.All(char.IsDigit) ? TargetSpecKind.Milestone
-            : char.IsDigit(spec[0]) ? TargetSpecKind.Version
-            : TargetSpecKind.Channel;
+        TargetSpecKind specKind = spec switch
+        {
+            "" => TargetSpecKind.None,
+            _ when spec.All(char.IsDigit) => TargetSpecKind.Milestone,
+            _ when char.IsDigit(spec[0]) => TargetSpecKind.Version,
+            _ => TargetSpecKind.Channel,
+        };
         Target target = new(text, name, specKind, spec);
         if (specKind == TargetSpecKind.Channel && !target.Channels.Contains(spec))
         {
