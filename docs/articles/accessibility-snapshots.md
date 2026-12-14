@@ -110,6 +110,7 @@ Dramaturge's tests check that `GetByRole` finds each named element of a page of 
 | A table row | Named from its cells, such as `row "Tea 2"` | Not named from its cells | Not named from its cells |
 | A `<figure>` with a `<figcaption>` | Named from the caption | Not named from the caption | Agrees |
 | An `<input type="submit">` without a value | `button "Submit"` | Agrees | `"Submit Query"`, as the specification says |
+| An `<option>` of a collapsed `<select>` | `option`, named from its text | Agrees | Not found: left out of the accessibility tree since Firefox 162 ([bug 2050939](https://bugzilla.mozilla.org/show_bug.cgi?id=2050939)) |
 | An `<svg>` without a role | `img`, named from its `<title>` | Agrees | Another role |
 
 Names can also differ for CSS generated content, controls embedded in labels, chains of `aria-labelledby` references, and roles browsers assign differently.

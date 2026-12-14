@@ -152,7 +152,7 @@ Routes answer (`FulfillAsync`), change (`ContinueAsync`), or fail (`AbortAsync`)
 
 - Firefox: `GetByText` is unsupported (its innerText locator, bug 1869538); native HTML5 drag-and-drop fires only `dragstart` (bug 1515879); the dialog handler given to a new browser is ignored (bug 1975279).
 - Chrome: screenshots of elements inside iframes are taken from the page (crbug.com/571157929, Won't Fix): the element is scrolled into view, and the image is only the part its frames show, with anything drawn over it. Video is not supported (crbug.com/517158243): `RecordVideoAsync` throws `NotSupportedException`, and `VideoOnFailure` gives one warning per test.
-- Snapshot names versus `GetByRole`: both browsers leave table rows unnamed; Chrome does not name a `figure` from its `figcaption`; Firefox names a value-less submit button "Submit Query" and gives an `svg` without a role another role than `image`. Firefox still finds a ref's element after its frame navigates away, instead of throwing.
+- Snapshot names versus `GetByRole`: both browsers leave table rows unnamed; Chrome does not name a `figure` from its `figcaption`; Firefox names a value-less submit button "Submit Query", gives an `svg` without a role another role than `image`, and since Firefox 162 finds no `option` of a collapsed `select` by role. Firefox still finds a ref's element after its frame navigates away, instead of throwing.
 
 ## Rules
 
