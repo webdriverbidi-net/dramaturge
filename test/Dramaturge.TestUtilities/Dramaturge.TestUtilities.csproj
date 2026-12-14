@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="PinchHitter" Version="0.0.20" />
+    <PackageReference Include="PinchHitter" Version="0.0.21" />
   </ItemGroup>
 
   <ItemGroup>
