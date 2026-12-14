@@ -41,12 +41,18 @@ public sealed class HarRecordingIntegrationTests : IDisposable
         }
 
         await using BrowserGroup group = await TestBrowsers.LaunchAsync(browserKind);
+        NetworkTranscript transcript = NetworkTranscript.Record(group);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await page.RouteFromHarAsync(har, cancellationToken: TestContext.Current.CancellationToken);
         await page.NavigateAsync(pageUrl, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("Network", await page.EvaluateAsync<string>("() => document.title", cancellationToken: TestContext.Current.CancellationToken));
-        Assert.Equal("server data", await page.EvaluateAsync<string>("async () => (await fetch('data.txt')).text()", cancellationToken: TestContext.Current.CancellationToken));
+
+        // Chrome on Linux has failed this fetch once; the recorded URLs and the messages show whether the recording
+        // or the replay missed it.
+        await transcript.ExplainAsync(
+            async () => Assert.Equal("server data", await page.EvaluateAsync<string>("async () => (await fetch('data.txt')).text()", cancellationToken: TestContext.Current.CancellationToken)),
+            () => $"Recorded: {string.Join(", ", JsonNode.Parse(File.ReadAllText(har))!["log"]!["entries"]!.AsArray().Select(entry => $"{entry!["request"]!["method"]} {entry["request"]!["url"]} {entry["response"]!["status"]}"))}");
     }
 
     [Theory]

@@ -14,7 +14,7 @@ using WebDriverBiDi;
 /// </summary>
 public sealed class NetworkTranscript
 {
-    private const int MaxLineLength = 800;
+    private const int MaxLineLength = 3000;
 
     private readonly ConcurrentQueue<string> lines = new();
 
@@ -42,11 +42,12 @@ public sealed class NetworkTranscript
     }
 
     /// <summary>
-    /// Runs a step of a test, adding the transcript to the message of any failure.
+    /// Runs a step of a test, adding the transcript, and any context given, to the message of any failure.
     /// </summary>
     /// <param name="step">The step.</param>
+    /// <param name="context">What else explains a failure, read only if the step fails.</param>
     /// <returns>A task that completes when the step does.</returns>
-    public async Task ExplainAsync(Func<Task> step)
+    public async Task ExplainAsync(Func<Task> step, Func<string>? context = null)
     {
         try
         {
@@ -54,7 +55,8 @@ public sealed class NetworkTranscript
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException($"{ex.Message}{Environment.NewLine}Network messages:{Environment.NewLine}{string.Join(Environment.NewLine, this.lines)}", ex);
+            string extra = context is null ? string.Empty : $"{Environment.NewLine}{context()}";
+            throw new InvalidOperationException($"{ex.Message}{extra}{Environment.NewLine}Network messages:{Environment.NewLine}{string.Join(Environment.NewLine, this.lines)}", ex);
         }
     }
 }
