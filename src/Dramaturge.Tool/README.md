@@ -16,7 +16,7 @@ Or, with .NET 10 or later, run it once without installing it:
 dnx Dramaturge.Tool browsers install chrome
 ```
 
-The tool runs on .NET 8 and later.
+The tool runs on .NET 10 and later.
 
 ## Installing Browsers and Drivers
 
