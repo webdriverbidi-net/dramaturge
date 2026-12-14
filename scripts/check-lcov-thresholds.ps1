@@ -159,6 +159,28 @@ if ($pass) {
     Write-Host 'PASS: all coverage thresholds met.'
     exit 0
 } else {
+    # Name what was missed, so a failure in CI says where without the report.
+    Write-Host 'Not covered:'
+    $root = (Get-Location).Path.TrimEnd('/', '\') + [System.IO.Path]::DirectorySeparatorChar
+    $missed = foreach ($file in $Files) {
+        $source = ''
+        foreach ($line in Get-Content -LiteralPath $file) {
+            if ($line.StartsWith('SF:')) {
+                $source = $line.Substring(3)
+                if ($source.StartsWith($root)) { $source = $source.Substring($root.Length) }
+            } elseif ($line.StartsWith('DA:')) {
+                $parts = $line.Substring(3).Split(',')
+                if ($parts[1] -eq '0') { "  ${source}:$($parts[0]) (line)" }
+            } elseif ($line.StartsWith('BRDA:')) {
+                $parts = $line.Substring(5).Split(',')
+                if ($parts[3] -eq '-' -or $parts[3] -eq '0') { "  ${source}:$($parts[0]) (branch $($parts[1]),$($parts[2]))" }
+            } elseif ($line.StartsWith('FNDA:')) {
+                $parts = $line.Substring(5).Split(',', 2)
+                if ($parts[0] -eq '0') { "  ${source} (method $($parts[1]))" }
+            }
+        }
+    }
+    $missed | Sort-Object -Unique | Select-Object -First 50 | ForEach-Object { Write-Host $_ }
     Write-Host 'FAIL: one or more coverage thresholds not met.'
     exit 1
 }

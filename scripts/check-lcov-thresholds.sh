@@ -135,6 +135,14 @@ if [ "$FAIL" -eq 0 ]; then
   echo "✅ PASS: all coverage thresholds met."
   exit 0
 else
+  # Name what was missed, so a failure in CI says where without the report.
+  echo "Not covered:"
+  awk -v root="$PWD/" '
+    /^SF:/   { file = substr($0, 4); sub(root, "", file) }
+    /^DA:/   { split(substr($0, 4), a, ","); if (a[2] == "0") print "  " file ":" a[1] " (line)" }
+    /^BRDA:/ { split(substr($0, 6), b, ","); if (b[4] == "-" || b[4] == "0") print "  " file ":" b[1] " (branch " b[2] "," b[3] ")" }
+    /^FNDA:/ { split(substr($0, 6), c, ","); if (c[1] == "0") print "  " file " (method " c[2] ")" }
+  ' "${FILES[@]}" | sort -u | head -n 50
   echo "❌ FAIL: one or more coverage thresholds not met."
   exit 1
 fi
