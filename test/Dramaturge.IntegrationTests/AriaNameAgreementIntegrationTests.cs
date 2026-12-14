@@ -32,6 +32,9 @@ public class AriaNameAgreementIntegrationTests
             // Firefox names a submit button with no value "Submit Query", as the specification says; Chrome says "Submit".
             "button \"Submit\"",
 
+            // Firefox leaves the options of a collapsed select out of its accessibility tree (bug 2050939).
+            "option \"Narnia\"",
+
             // Firefox does not give an svg element without a role the role image.
             "img \"Titled svg\"",
 
