@@ -6,9 +6,10 @@
 namespace Dramaturge;
 
 /// <summary>
-/// Keeps a page's element lookups and the navigations the library starts on it from overlapping. Chrome can stop
-/// answering a page whose element lookup is still pending when a navigation starts, so a navigation waits for the
-/// lookups in flight, and a lookup waits for a navigation in progress.
+/// Keeps a page's element lookups and the navigations the library starts on it from overlapping, so that each lookup
+/// searches one whole document in every browser: Chrome answers a lookup that overlaps a navigation from the new
+/// document, or fails it, and Firefox from the document being replaced. A navigation waits for the lookups in flight,
+/// and a lookup waits for a navigation in progress.
 /// </summary>
 internal sealed class NavigationGate
 {

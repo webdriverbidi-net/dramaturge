@@ -115,7 +115,8 @@ public class NavigationWaitIntegrationTests
         Assert.Equal(server.UrlFor("frames.html"), page.Url);
     }
 
-    // Chrome can stop answering a page whose role lookup is pending when it reloads, so the reload waits for it.
+    // A reload waits for the role lookup in flight, so each lookup searches a whole document in every browser and the
+    // page keeps answering (Chrome before 158 stopped: issue 572278424).
     [Theory]
     [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
     public async Task ReloadWaitsForTheLookupsInFlight(BrowserKind browserKind)
