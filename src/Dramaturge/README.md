@@ -22,7 +22,7 @@ waits for the page so that your code does not have to.
   trace viewer opens.
 - **Code generation** (`RecordCodeAsync`, and `dramaturge codegen` in Dramaturge.Tool) records what a user does in a
   browser as C#, with locators and assertions.
-- Works on .NET Standard 2.0 and .NET 10, and with native AOT.
+- Works on .NET Standard 2.0, .NET 10 and .NET 11, and with native AOT.
 
 ## Installation
 

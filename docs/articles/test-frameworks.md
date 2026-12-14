@@ -16,7 +16,7 @@ Four packages give tests base classes that manage browsers for them, one for eac
 
 To start a test by recording it, `dramaturge codegen` writes a `PageTest` class for any of the four; see [Code Generation](codegen.md).
 
-The packages are for .NET 10. Each has the same two base classes, with the same members:
+The packages are for .NET 10 and .NET 11. Each has the same two base classes, with the same members:
 
 - **`PageTest`** gives each test a `Browser` and a `Page` in it. Most tests use it.
 - **`BrowserTest`** gives each test the `Group`, and `NewBrowserAsync` to open browsers, for tests that need several, such as two users of a chat.
