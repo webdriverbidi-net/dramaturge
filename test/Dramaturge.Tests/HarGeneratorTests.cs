@@ -158,6 +158,27 @@ public class HarGeneratorTests
         Assert.Equal(0.0, (double?)entry["time"]);
     }
 
+    // A fetch that never reached the network has a start but no mark to end its blocked phase.
+    [Fact]
+    public async Task BlockedIsUnknownWhenNoNetworkPhaseFollowsTheFetch()
+    {
+        JsonObject marks = new()
+        {
+            ["timeOrigin"] = 0, ["requestTime"] = 0, ["redirectStart"] = 0, ["redirectEnd"] = 0, ["fetchStart"] = 10, ["dnsStart"] = 0, ["dnsEnd"] = 0,
+            ["connectStart"] = 0, ["connectEnd"] = 0, ["tlsStart"] = 0, ["requestStart"] = 0, ["responseStart"] = 0, ["responseEnd"] = 0,
+        };
+        IReadOnlyList<NetworkRequest> requests = await CaptureAsync(async remoteEnd =>
+        {
+            await BeforeRequestSentAsync(remoteEnd, "request-1");
+            await ResponseCompletedAsync(remoteEnd, "request-1", timings: marks);
+        });
+
+        JsonNode entry = GenerateValid(requests)["log"]!["entries"]![0]!;
+
+        Assert.Equal(-1.0, (double)entry["timings"]!["blocked"]!);
+        Assert.Equal(0.0, (double?)entry["time"]);
+    }
+
     [Fact]
     public async Task FailedRequestHasStatusZeroAndItsError()
     {
