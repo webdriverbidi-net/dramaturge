@@ -139,6 +139,7 @@ public sealed class BrowserGroup : IAsyncDisposable
     /// <param name="options">The options for the group, or <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">A token that cancels the launch; anything already started is stopped.</param>
     /// <returns>The group.</returns>
+    /// <exception cref="BrowserLaunchException">Thrown when the browser cannot be launched or connected to.</exception>
     public static async Task<BrowserGroup> LaunchAsync(BrowserLauncherBuilder launcherBuilder, DramaturgeOptions? options = null, CancellationToken cancellationToken = default)
     {
         BrowserLauncher launcher = launcherBuilder.Build();
@@ -148,7 +149,15 @@ public sealed class BrowserGroup : IAsyncDisposable
         {
             await launcher.LaunchAsync(cancellationToken).ConfigureAwait(false);
             driver = new BiDiDriver(launcher.CreateTransport());
-            await driver.StartAsync(launcher.ConnectionString, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await driver.StartAsync(launcher.ConnectionString, cancellationToken).ConfigureAwait(false);
+            }
+            catch (WebDriverBiDiException ex)
+            {
+                throw launcher.CreateConnectionException(ex);
+            }
+
             bool ownsSession = !launcher.IsBiDiSessionInitialized;
             string browserName = string.Empty;
             if (ownsSession)

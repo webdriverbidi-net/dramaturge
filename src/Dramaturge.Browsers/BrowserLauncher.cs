@@ -29,6 +29,9 @@ public abstract class BrowserLauncher : IAsyncDisposable
     /// </summary>
     public const string LoggerComponentName = "Browser Launcher";
 
+    // A URL's credentials, and its query, where a service may take a token.
+    private static readonly Regex AddressSecretsMatcher = new(@"(?<=^\w+:\/\/)[^\/@]*@|\?.*$");
+
     private bool disposed = false;
     private int launchCount = 0;
 
@@ -120,6 +123,16 @@ public abstract class BrowserLauncher : IAsyncDisposable
     /// from an earlier launch cannot quit a browser launched after it.
     /// </summary>
     internal int CurrentLaunchId => this.launchCount;
+
+    /// <summary>
+    /// Gets the process this launcher started, or <see langword="null"/> if it has started none.
+    /// </summary>
+    internal virtual Process? LaunchedProcess => null;
+
+    /// <summary>
+    /// Gets the last lines the launched process wrote to its standard output and error streams.
+    /// </summary>
+    internal virtual IReadOnlyList<string> ProcessOutput => [];
 
     /// <summary>
     /// Gets an ObservableEventInvocable that subclasses can use to raise the OnLogMessage event.
@@ -292,6 +305,20 @@ public abstract class BrowserLauncher : IAsyncDisposable
     {
         this.ThrowIfDisposed();
         return new Transport(this.CreateConnection());
+    }
+
+    /// <summary>
+    /// Creates an exception that explains a failure to connect to the launched browser: the address, without any
+    /// credentials in it, whether the launched process is still running, and the end of its output.
+    /// </summary>
+    /// <param name="innerException">The exception the connection failed with.</param>
+    /// <returns>The exception.</returns>
+    public BrowserLaunchException CreateConnectionException(Exception innerException)
+    {
+        string address = AddressSecretsMatcher.Replace(this.ConnectionString, string.Empty);
+        int? exitCode = this.LaunchedProcess is { HasExited: true } exited ? exited.ExitCode : null;
+        string state = this.LaunchedProcess is null ? string.Empty : exitCode is null ? " The launched process is still running." : $" The launched process has exited with code {exitCode}.";
+        return new BrowserLaunchException($"Could not connect to the browser at {address}: {innerException.Message.TrimEnd('.')}.{state}", exitCode, this.ProcessOutput, innerException);
     }
 
     /// <summary>

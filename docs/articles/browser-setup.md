@@ -169,4 +169,4 @@ To download from an internal mirror rather than the vendors' services, set `Brow
 
 ## Errors
 
-Every exception the package throws derives from `WebDriverBiDiException`: `BrowserDownloadException` when a browser or driver cannot be located or downloaded, `BrowserLaunchException` (with the exit code and the end of the process output) when one cannot be started, and `BrowserLauncherConfigurationException` when `Build()` finds settings that cannot be used together.
+Every exception the package throws derives from `WebDriverBiDiException`: `BrowserDownloadException` when a browser or driver cannot be located or downloaded, `BrowserLaunchException` (with the exit code and the end of the process output) when one cannot be started or connected to, and `BrowserLauncherConfigurationException` when `Build()` finds settings that cannot be used together.

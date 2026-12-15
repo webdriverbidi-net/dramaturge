@@ -113,6 +113,12 @@ public class ChromeLauncher : BrowserLauncher, IPipeServerProcessProvider
     [ExcludeFromCodeCoverage] // Depends on the operating system and user the tests run as.
     internal static IEnumerable<string> SandboxArguments => RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && (Environment.UserName == "root" || AreUserNamespacesRestricted()) ? ["--no-sandbox"] : [];
 
+    /// <inheritdoc/>
+    internal override Process? LaunchedProcess => this.browserProcess;
+
+    /// <inheritdoc/>
+    internal override IReadOnlyList<string> ProcessOutput => this.outputTail.ToList();
+
     /// <summary>
     /// Gets an observable event that notifies when a log message is emitted by the browser launcher.
     /// </summary>

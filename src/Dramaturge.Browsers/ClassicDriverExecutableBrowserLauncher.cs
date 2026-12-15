@@ -90,6 +90,12 @@ public abstract class ClassicDriverExecutableBrowserLauncher : WebDriverClassicB
         }
     }
 
+    /// <inheritdoc/>
+    internal override Process? LaunchedProcess => this.launcherProcess;
+
+    /// <inheritdoc/>
+    internal override IReadOnlyList<string> ProcessOutput => this.outputTail.ToList();
+
     /// <summary>
     /// Gets the command-line arguments for the driver service.
     /// </summary>

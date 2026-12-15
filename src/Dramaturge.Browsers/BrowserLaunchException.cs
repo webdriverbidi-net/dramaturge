@@ -47,8 +47,9 @@ public class BrowserLaunchException : WebDriverBiDiException
     /// <param name="message">The message that describes the error.</param>
     /// <param name="exitCode">The exit code of the process, or <see langword="null"/> if it is still running.</param>
     /// <param name="processOutput">The last lines the process wrote to its standard output and error streams.</param>
-    public BrowserLaunchException(string message, int? exitCode, IReadOnlyList<string> processOutput)
-        : base(processOutput.Count == 0 ? message : $"{message}{Environment.NewLine}Last output of the process:{Environment.NewLine}{string.Join(Environment.NewLine, processOutput)}")
+    /// <param name="innerException">The exception that is the cause of this one, or <see langword="null"/> for none.</param>
+    public BrowserLaunchException(string message, int? exitCode, IReadOnlyList<string> processOutput, Exception? innerException = null)
+        : base(processOutput.Count == 0 ? message : $"{message}{Environment.NewLine}Last output of the process:{Environment.NewLine}{string.Join(Environment.NewLine, processOutput)}", innerException!)
     {
         this.ExitCode = exitCode;
         this.ProcessOutput = processOutput;
