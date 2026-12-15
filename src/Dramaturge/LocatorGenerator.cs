@@ -12,10 +12,11 @@ using WebDriverBiDi.Script;
 /// <summary>
 /// Chooses the locator a recording writes for an element, from the facts the page gave about it and its nameable
 /// ancestors: the first candidate that Dramaturge's own resolution finds the element alone with, in the order test
-/// ID, role and name, label, placeholder, alt text, title, text, and role; then one of those within an ancestor
-/// found alone by its test ID, role and name, or ID; then the first that finds the element among others, with its
-/// index. When none finds the element, its CSS path, if that does, or else its first candidate. In a page behind
-/// another, whose accessibility tree is not searched, its first role candidate is taken unconfirmed once one is reached.
+/// ID, role and name, label, placeholder, alt text, title, text, and role, with role before text for a live region;
+/// then one of those within an ancestor found alone by its test ID, role and name, or ID; then the first that finds the
+/// element among others, with its index. When none finds the element, its CSS path, if that does, or else its first
+/// candidate. In a page behind another, whose accessibility tree is not searched, its first role candidate is taken
+/// unconfirmed once one is reached.
 /// </summary>
 internal static class LocatorGenerator
 {
@@ -25,6 +26,9 @@ internal static class LocatorGenerator
     private const string FrameVariable = "\u001Fframe\u001F";
 
     private static readonly HashSet<string> UnnamedRoles = ["generic", "none", "presentation"];
+
+    // An element of a live-region role is found by what it is before its text, a message that changes.
+    private static readonly HashSet<string> LiveRegionRoles = ["alert", "log", "marquee", "status", "timer"];
 
     private static readonly AttributeQueryMethod[] AttributeQueryMethods = [new("placeholder", "GetByPlaceholder"), new("alt", "GetByAltText"), new("title", "GetByTitle")];
 
@@ -137,6 +141,12 @@ internal static class LocatorGenerator
             }
         }
 
+        bool liveRegion = namedRole && LiveRegionRoles.Contains(role!);
+        if (liveRegion)
+        {
+            yield return Role(role!, null);
+        }
+
         if (shown.Length > 0)
         {
             string shortened = Shorten(shown);
@@ -147,7 +157,7 @@ internal static class LocatorGenerator
             }
         }
 
-        if (namedRole)
+        if (namedRole && !liveRegion)
         {
             yield return Role(role!, null);
         }
