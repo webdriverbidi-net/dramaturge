@@ -48,10 +48,12 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release --no-restore -warnaserror
 
-      # Each coverage report is scoped to the assembly its tests cover.
+      # Run directly, not through dotnet test, which hides xunit's reports of tests still running. Each coverage report
+      # is scoped to the assembly its tests cover.
       - name: Test automation library (with coverage)
         run: >
-          dotnet test --project test/Dramaturge.Tests --configuration Release --no-build --verbosity normal
+          test/Dramaturge.Tests/bin/Release/net11.0/Dramaturge.Tests
+          --long-running 60 --xunit-diagnostics on
           --coverlet --coverlet-output-format lcov
           --coverlet-include "[Dramaturge]*"
           --results-directory test/coverage --coverlet-file-prefix lcov-dramaturge
