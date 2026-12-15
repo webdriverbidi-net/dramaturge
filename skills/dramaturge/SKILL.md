@@ -31,7 +31,7 @@ await page.NavigateAsync("https://example.com/login");
 ```
 
 - In tests, derive from the test framework package's `PageTest`, which launches the browser once per run and gives each test a page in a browser of its own. Without one, launch once per test class or suite, not per test; give **each test a browser of its own** with `CreateBrowserAsync()`, and close it after the test. See [references/test-setup.md](references/test-setup.md).
-- The first launch downloads Chrome for Testing or Firefox into a cache. In CI, install them ahead with the `dramaturge` tool, or point at installed browsers with `AtLocation` or `CHROME_EXECUTABLE` / `FIREFOX_EXECUTABLE`.
+- The first launch downloads Chrome for Testing or Firefox into a cache. In CI, have the browsers in place before the tests run, or point at ones already on the machine with `AtLocation` or `CHROME_EXECUTABLE` / `FIREFOX_EXECUTABLE`.
 - `DramaturgeOptions`: `ActionTimeout` and `NavigationTimeout` (30 s), `ExpectTimeout` (5 s), `TestIdAttribute` (`data-testid`), `PierceShadowRoots`.
 
 ## Locators
