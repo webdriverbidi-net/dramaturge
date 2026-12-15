@@ -8,6 +8,7 @@ namespace Dramaturge;
 using System.Collections.Concurrent;
 using Dramaturge.Browsers;
 using Dramaturge.TestUtilities;
+using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using WebDriverBiDi.Log;
 using WebDriverBiDi.Session;
@@ -185,11 +186,11 @@ public class PageEventIntegrationTests
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await page.NavigateAsync(server.UrlFor("recording.html"), cancellationToken: TestContext.Current.CancellationToken);
         await page.EvaluateAsync<object?>("() => { window.clicks = 0; document.getElementById('go').addEventListener('click', () => window.clicks++); }", cancellationToken: TestContext.Current.CancellationToken);
-        await page.EvaluateAsync<object?>("() => { window.hidden = new Promise((resolve) => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { resolve('hidden'); } })); }", cancellationToken: TestContext.Current.CancellationToken);
         Page popup = await page.RunAndWaitForPopupAsync(() => page.EvaluateAsync<object?>($"() => {{ window.open('{server.UrlFor("second.html")}'); }}", cancellationToken: TestContext.Current.CancellationToken), cancellationToken: TestContext.Current.CancellationToken);
 
-        // The opener is hidden once the browser has switched to the popup, which may be after the popup is reported.
-        string visibility = await page.EvaluateAsync<string>("() => Promise.race([window.hidden, new Promise((resolve) => setTimeout(() => resolve(document.visibilityState), 10000))])", cancellationToken: TestContext.Current.CancellationToken);
+        // The opener is hidden once the browser has switched to the popup, which may be after the popup is reported. Its
+        // state is polled, since Chrome does not raise visibilitychange in it.
+        string visibility = await page.EvaluateAsync<string>("() => new Promise((resolve) => { const giveUpAt = performance.now() + 10000; const check = () => document.visibilityState === 'hidden' || performance.now() >= giveUpAt ? resolve(document.visibilityState) : setTimeout(check, 20); check(); })", cancellationToken: TestContext.Current.CancellationToken);
         if (visibility != "hidden")
         {
             GetTreeCommandResult tree = await group.Driver.BrowsingContext.GetTreeAsync(new GetTreeCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
@@ -202,7 +203,15 @@ public class PageEventIntegrationTests
         await popup.BringToFrontAsync(TestContext.Current.CancellationToken);
         BoundingBox go = (await page.Locate(new CssLocator("#go")).BoundingBoxAsync(cancellationToken: TestContext.Current.CancellationToken))!;
         await page.Mouse.ClickAsync(go.X + (go.Width / 2), go.Y + (go.Height / 2), cancellationToken: TestContext.Current.CancellationToken);
-        await page.Locate(new CssLocator("#go")).ClickAsync(new ClickOptions() { Timeout = TimeSpan.FromSeconds(10) }, TestContext.Current.CancellationToken);
+        try
+        {
+            await page.Locate(new CssLocator("#go")).ClickAsync(new ClickOptions() { Timeout = TimeSpan.FromSeconds(10) }, TestContext.Current.CancellationToken);
+        }
+        catch (WebDriverBiDiTimeoutException ex)
+        {
+            Assert.Fail($"{ex.Message} Opener: {await DescribeDrawingAsync(page)}. Popup: {await DescribeDrawingAsync(popup)}.");
+        }
+
         await page.Locate(new CssLocator("#name")).FillAsync("Ada", new ActionOptions() { Timeout = TimeSpan.FromSeconds(10) }, TestContext.Current.CancellationToken);
         byte[] screenshot = await page.ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken);
 
@@ -212,5 +221,18 @@ public class PageEventIntegrationTests
         Assert.Equal("Ada", await page.Locate(new CssLocator("#name")).InputValueAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.NotEmpty(screenshot);
         Assert.Equal("visible", await page.EvaluateAsync<string>("() => document.visibilityState", cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    // Whether the browser is drawing a page, which a click waits for.
+    private static async Task<string> DescribeDrawingAsync(Page page)
+    {
+        try
+        {
+            return await page.EvaluateAsync<string>("() => new Promise((resolve) => { let frames = 0; const count = () => { frames++; requestAnimationFrame(count); }; requestAnimationFrame(count); setTimeout(() => resolve(`${document.visibilityState}, ${document.hasFocus() ? 'focused' : 'not focused'}, ${frames} frames drawn in 500ms, ${window.clicks ?? 0} clicks`), 500); })", cancellationToken: TestContext.Current.CancellationToken);
+        }
+        catch (WebDriverBiDiException ex)
+        {
+            return $"not answering ({ex.Message})";
+        }
     }
 }
