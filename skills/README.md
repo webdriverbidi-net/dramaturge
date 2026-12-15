@@ -11,19 +11,9 @@ Two skills for browser automation and browser tests in C# with [Dramaturge](http
 - "Review the Dramaturge tests in this project for sleeps, fragile locators, and assertions that don't retry."
 - "Open https://localhost:5001 with the dramaturge tool, add an item to the cart, check the total, and export the steps as an NUnit test."
 
-## Installing in Claude Code
-
-```text
-/plugin install dramaturge --marketplace webdriverbidi-net/dramaturge
-```
-
 ## What You Need
 
-Claude can write and review code with the `dramaturge` skill in chat, Cowork, or Claude Code. Running that code, or driving a browser, needs a shell on a machine with .NET and a browser's system requirements, as in Claude Code. The `dramaturge-session` skill also needs the command-line tool, which you install once:
-
-```bash
-dotnet tool install --global Dramaturge.Tool
-```
+Claude can write and review code with the `dramaturge` skill in chat, Cowork, or Claude Code. Running that code, or driving a browser, needs a shell on a machine with .NET and a browser's system requirements, as in Claude Code. The `dramaturge-session` skill also needs the `dramaturge` command-line tool, which you install yourself: see [Command-Line Tool](https://webdriverbidi-net.github.io/dramaturge/articles/command-line-tool.html).
 
 ## What It Runs and Fetches
 
