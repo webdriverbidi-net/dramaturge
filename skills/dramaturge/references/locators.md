@@ -1,6 +1,6 @@
 # Locators
 
-Full guide: https://webdriverbidi-net.github.io/dramaturge/articles/locators.html
+Reference documentation: https://webdriverbidi-net.github.io/dramaturge/articles/locators.html
 
 | Method | Finds by | Matching |
 | --- | --- | --- |

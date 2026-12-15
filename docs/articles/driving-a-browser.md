@@ -189,9 +189,9 @@ An action's answer says what it did, and whether the tab navigated; then, betwee
 
 ## What a Session Allows
 
-A session starts as restrictive as it can be, and each opening up is an option of `session start`, fixed for the session's life:
+A session may open any website unless it is given the origins it may open; its other defaults are restrictive. Each is changed by an option of `session start`, fixed for the session's life:
 
-| By default | To allow more |
+| By default | To change it |
 | --- | --- |
 | Reachable only by the current user, through a socket in a directory of the user's own | — |
 | Headless, with a temporary profile | `--headed`, `--user-data-dir` |

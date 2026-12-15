@@ -1,6 +1,6 @@
 # Assertions
 
-Full guide: https://webdriverbidi-net.github.io/dramaturge/articles/assertions.html
+Reference documentation: https://webdriverbidi-net.github.io/dramaturge/articles/assertions.html
 
 `Expect(locator)` and `Expect(page)` (`using static Dramaturge.Assertions;`) retry until the condition holds, for `ExpectTimeout` (5 s) or the matcher's `timeout`, then throw `ExpectationFailedException` with `Expected`, `Actual`, and `Timeout`.
 

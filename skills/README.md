@@ -31,10 +31,15 @@ The plugin is Markdown only. It has no hooks, scripts, or MCP servers, and it co
 
 - add the Dramaturge packages to your project from [nuget.org](https://www.nuget.org/packages/Dramaturge);
 - run the `dramaturge` tool or your tests, which download Chrome for Testing from Google or Firefox from Mozilla the first time a browser is needed, and keep it in a cache on your machine;
-- open the pages you name in that browser, which loads whatever those pages load;
+- keep a browser open in the background while it works on a page, until it stops the session or the session has been idle for 30 minutes;
+- open the pages your task needs in that browser, which loads whatever those pages load, and click, type, and upload files there; it is told to ask you first before buying, sending, deleting, or submitting anything outside a test site;
+- write screenshots, videos, traces, HAR files, and generated code to files on your machine;
+- start `dramaturge codegen`, which opens a browser window and writes what you do in it, including what you type, as C#, until you close it;
 - read Dramaturge's [documentation](https://webdriverbidi-net.github.io/dramaturge/).
 
-What the tool reads from a page, including text typed into its fields, becomes part of your conversation with Claude. Use test accounts rather than real credentials. A session can be limited to the sites you choose with `--allow-origin`.
+What the tool reads from a page, including text typed into its fields, becomes part of your conversation with Claude. Use test accounts rather than real credentials. A session may open any website unless it is limited to the sites you choose with `--allow-origin`.
+
+Screenshots, videos, traces, HAR files, and generated code can contain what was on the page or typed into it, and traces and HAR files can contain cookies and tokens. Check them before you share or commit them.
 
 ## Help
 
