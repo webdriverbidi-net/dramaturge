@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 
@@ -18,7 +17,7 @@ public class ReadTests
     [Fact]
     public async Task IsHiddenIsTheOppositeOfIsVisibleWithoutWaiting()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] lookups = [0];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => Interlocked.Increment(ref lookups[0]) == 1 ? ProtocolJson.Nodes(0) : ProtocolJson.Nodes("div-1"));
@@ -33,7 +32,7 @@ public class ReadTests
     [InlineData("disabled", false)]
     public async Task IsEnabledAndIsDisabledReadTheEnabledState(string received, bool enabled)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Received(received));
@@ -49,12 +48,12 @@ public class ReadTests
     [Fact]
     public async Task StateReadLooksAgainForAnElementRemovedWhileItWasRead()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Received("error:notconnected"), Received("enabled"));
 
-        Assert.True(await DriveAsync(time, page.Locate(new CssLocator("button")).IsEnabledAsync(cancellationToken: TestContext.Current.CancellationToken)));
+        Assert.True(await time.DriveAsync(page.Locate(new CssLocator("button")).IsEnabledAsync(cancellationToken: TestContext.Current.CancellationToken)));
         Assert.Equal(2, session.RemoteEnd.CommandsFor("browsingContext.locateNodes").Count);
     }
 
@@ -64,7 +63,7 @@ public class ReadTests
     [InlineData("disabled", false)]
     public async Task IsEditableReadsTheEditableState(string received, bool editable)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, Received(received));
@@ -75,7 +74,7 @@ public class ReadTests
     [Fact]
     public async Task IsEditableAndIsCheckedRejectElementsWithoutTheState()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => ProtocolJson.Success(Received(((string)parameters["functionDeclaration"]!).Contains("'checked'") ? "error:notcheckable" : "error:noteditable")));
@@ -93,7 +92,7 @@ public class ReadTests
     [InlineData("indeterminate", false)]
     public async Task IsCheckedCountsOnlyTheCheckedState(string received, bool isChecked)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("box-1"));
         AnswerScripts(session, Object(new JsonField("received", String(received)), new JsonField("isRadio", new JsonObject() { ["type"] = "boolean", ["value"] = false })));
@@ -104,7 +103,7 @@ public class ReadTests
     [Fact]
     public async Task TextIsReadByTheElementStateScriptAndHtmlInTheSandbox()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("p-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => ((string)parameters["functionDeclaration"]!).Contains("state.readTexts(elements, useInnerText)")
@@ -125,7 +124,7 @@ public class ReadTests
     [Fact]
     public async Task InnerTextRejectsElementsThatAreNotHtml()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("text-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Array(Null())));
@@ -138,7 +137,7 @@ public class ReadTests
     [Fact]
     public async Task InputValueIsReadByTheElementStateScript()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("control-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(String("Ada")));
@@ -150,7 +149,7 @@ public class ReadTests
     [Fact]
     public async Task InputValueRejectsOtherElements()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Null()));
@@ -163,7 +162,7 @@ public class ReadTests
     [Fact]
     public async Task GetAttributeReadsTheAttributeOrNull()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => (string?)parameters["arguments"]![1]!["value"] == "data-role"
@@ -178,7 +177,7 @@ public class ReadTests
     [Fact]
     public async Task BoundingBoxReadsTheBoxOrNullForAnElementThatIsNotVisible()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         int[] calls = [0];
@@ -194,13 +193,13 @@ public class ReadTests
     [Fact]
     public async Task ScreenshotWaitsForAVisibleStableElementThenCapturesItFromTheDocument()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerScripts(session, Object(new JsonField("status", String("failure")), new JsonField("missingState", String("hidden"))), Object(new JsonField("status", String("success"))));
         session.RemoteEnd.AnswerWith("browsingContext.captureScreenshot", new JsonObject() { ["data"] = Convert.ToBase64String([1, 2, 3]) });
 
-        byte[] image = await DriveAsync(time, page.Locate(new CssLocator("div")).ScreenshotAsync(new ImageFormat() { Type = "image/jpeg", Quality = 0.5 }, cancellationToken: TestContext.Current.CancellationToken));
+        byte[] image = await time.DriveAsync(page.Locate(new CssLocator("div")).ScreenshotAsync(new ImageFormat() { Type = "image/jpeg", Quality = 0.5 }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal([1, 2, 3], image);
         Assert.Contains("['stable', 'visible']", (string?)session.RemoteEnd.CommandsFor("script.callFunction")[0]["params"]!["functionDeclaration"]);
@@ -215,7 +214,7 @@ public class ReadTests
     [Fact]
     public async Task ScreenshotInAFrameTheBrowserCannotCaptureClipsThePageToWhatItsFramesShow()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         Frame frame = await AnswerNestedFramesAsync(driver, session, page, Object(new JsonField("left", Number(-10)), new JsonField("top", Number(5)), new JsonField("right", Number(50)), new JsonField("bottom", Number(300))));
         session.RemoteEnd.AnswerWith("browsingContext.captureScreenshot", parameters => (string?)parameters["context"] == page.Id
@@ -223,8 +222,8 @@ public class ReadTests
             : FakeResponse.Failure("unsupported operation", "Non-top-level 'context' is currently not supported"));
         ElementLocator locator = frame.Locate(new CssLocator("div"));
 
-        byte[] first = await DriveAsync(time, locator.ScreenshotAsync(new ImageFormat() { Type = "image/jpeg" }, cancellationToken: TestContext.Current.CancellationToken));
-        byte[] second = await DriveAsync(time, locator.ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken));
+        byte[] first = await time.DriveAsync(locator.ScreenshotAsync(new ImageFormat() { Type = "image/jpeg" }, cancellationToken: TestContext.Current.CancellationToken));
+        byte[] second = await time.DriveAsync(locator.ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal([1, 2, 3], first);
         Assert.Equal([1, 2, 3], second);
@@ -244,13 +243,13 @@ public class ReadTests
     [InlineData(250, 10, 300, 20)]
     public async Task ScreenshotInAFrameTheBrowserCannotCaptureWaitsForTheElementToBeInViewOfItsFrames(double left, double top, double right, double bottom)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         Frame frame = await AnswerNestedFramesAsync(driver, session, page, Object(new JsonField("left", Number(left)), new JsonField("top", Number(top)), new JsonField("right", Number(right)), new JsonField("bottom", Number(bottom))));
         session.RemoteEnd.FailWith("browsingContext.captureScreenshot", "unsupported operation", "Non-top-level 'context' is currently not supported");
 
         Task<byte[]> screenshot = frame.Locate(new CssLocator("div")).ScreenshotAsync(timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, screenshot));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(screenshot));
 
         Assert.EndsWith("; no part of the element was in view of its frames.", exception.Message);
         Assert.Single(session.RemoteEnd.CommandsFor("browsingContext.captureScreenshot"));
@@ -259,13 +258,13 @@ public class ReadTests
     [Fact]
     public async Task ScreenshotInTheMainFrameTheBrowserRefusesFails()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerScripts(session, Object(new JsonField("status", String("success"))));
         session.RemoteEnd.FailWith("browsingContext.captureScreenshot", "unsupported operation", "Capture is not supported");
 
-        WebDriverBiDiCommandException exception = await Assert.ThrowsAsync<WebDriverBiDiCommandException>(() => DriveAsync(time, page.Locate(new CssLocator("div")).ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken)));
+        WebDriverBiDiCommandException exception = await Assert.ThrowsAsync<WebDriverBiDiCommandException>(() => time.DriveAsync(page.Locate(new CssLocator("div")).ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal(ErrorCode.UnsupportedOperation, exception.ErrorCode);
         Assert.Single(session.RemoteEnd.CommandsFor("browsingContext.captureScreenshot"));
@@ -276,13 +275,13 @@ public class ReadTests
     [InlineData(1, "error", "the element was removed from the document")]
     public async Task ReadThatTimesOutSaysWhy(int matches, string status, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(matches));
         AnswerScripts(session, Object(new JsonField("status", String(status)), new JsonField("message", String("notconnected"))));
 
         Task<byte[]> screenshot = page.Locate(new CssLocator("div")).ScreenshotAsync(timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, screenshot));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(screenshot));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"div\" to be attached; {observed}.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("browsingContext.captureScreenshot"));
@@ -291,7 +290,7 @@ public class ReadTests
     [Fact]
     public async Task ReadsRejectSeveralMatches()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
@@ -300,8 +299,8 @@ public class ReadTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -372,16 +371,5 @@ public class ReadTests
     private static JsonObject Window(string contextId)
     {
         return new JsonObject() { ["type"] = "window", ["value"] = new JsonObject() { ["context"] = contextId } };
-    }
-
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        return await operation;
     }
 }

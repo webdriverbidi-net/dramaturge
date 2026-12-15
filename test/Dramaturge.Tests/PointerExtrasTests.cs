@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using WebDriverBiDi.Input;
@@ -20,7 +19,7 @@ public class PointerExtrasTests
     [Fact]
     public async Task TapUsesATouchPointerAtTheChosenPoint()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, _ => Ready(3, 4));
@@ -40,13 +39,13 @@ public class PointerExtrasTests
     [Fact]
     public async Task TapThatTimesOutSaysSo()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, _ => NotReady("hidden"));
 
         Task tap = page.Locate(new CssLocator("button")).TapAsync(new PointerActionOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, tap));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(tap));
 
         Assert.Equal("Timed out after 1 seconds waiting for css \"button\" to be ready to be tapped; the element was not visible.", exception.Message);
     }
@@ -54,7 +53,7 @@ public class PointerExtrasTests
     [Fact]
     public async Task DragToHoldsTheElementMovesToTheTargetAndReleases()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerLookups(session);
         AnswerScripts(session, arguments => (string?)arguments[0]!["sharedId"] == "source-1" ? Ready(1, 2) : Ready(5, 6));
@@ -77,7 +76,7 @@ public class PointerExtrasTests
     [Fact]
     public async Task DragWithoutOptionsHoldsAndDropsAtTheChosenPoints()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerLookups(session);
         AnswerScripts(session, arguments => (string?)arguments[0]!["sharedId"] == "source-1" ? Ready(-2, 0) : Ready(0, 3));
@@ -93,7 +92,7 @@ public class PointerExtrasTests
     [Fact]
     public async Task ForcedDragSkipsBothChecks()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerLookups(session);
         AnswerScripts(session, _ => NotReady("hidden"));
@@ -111,13 +110,13 @@ public class PointerExtrasTests
     [InlineData("none", "css \"#target\" to be ready to be dropped on; no element matched")]
     public async Task DragThatTimesOutNamesTheElementItWaitedFor(string problem, string expected)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerLookups(session, missingTarget: problem == "none");
         AnswerScripts(session, _ => problem == "hidden" ? NotReady("hidden") : Ready(0, 0));
 
         Task drag = page.Locate(new CssLocator("#source")).DragToAsync(page.Locate(new CssLocator("#target")), new DragOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, drag));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(drag));
 
         Assert.Equal($"Timed out after 1 seconds waiting for {expected}.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("input.performActions"));
@@ -126,7 +125,7 @@ public class PointerExtrasTests
     [Fact]
     public async Task DragToATargetInAnotherFrameIsRejected()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         await session.CreateFrameAsync(page.Id);
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
@@ -140,7 +139,7 @@ public class PointerExtrasTests
     [Fact]
     public async Task DispatchEventSendsTheTypeAndInitAndReportsWhetherItWasCanceled()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         bool[] results = [false, true];
@@ -165,11 +164,11 @@ public class PointerExtrasTests
     [Fact]
     public async Task DispatchEventWaitsForAMatch()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task<bool> dispatch = page.Locate(new CssLocator("div")).DispatchEventAsync("click", timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, dispatch));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(dispatch));
 
         Assert.Equal("Timed out after 1 seconds waiting for css \"div\" to be attached; no element matched.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("script.callFunction"));
@@ -177,8 +176,8 @@ public class PointerExtrasTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -241,16 +240,5 @@ public class PointerExtrasTests
     private static JsonObject PointerSource(FakeSession session)
     {
         return Sources(session).Single(source => (string?)source!["type"] == "pointer")!.AsObject();
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

@@ -8,7 +8,6 @@ namespace Dramaturge;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.Network;
 
@@ -20,7 +19,7 @@ public class NetworkTests
     [Fact]
     public async Task RoutesAddAnInterceptEachAfterSubscribingOnce()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         RouteRegistration exact = await page.RouteAsync(RequestUrl, _ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
@@ -43,7 +42,7 @@ public class NetworkTests
     [Fact]
     public async Task RoutesAreTriedNewestFirstSkippingThoseThatDoNotMatchOrDecide()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         List<string> tried = [];
         TaskCompletionSource<Route> fulfilled = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -76,7 +75,7 @@ public class NetworkTests
     [Fact]
     public async Task HandlersContinueAbortOrAnswerWithBinaryBodies()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] requests = [0];
         TaskCompletionSource<bool> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -128,7 +127,7 @@ public class NetworkTests
     [Fact]
     public async Task UndecidedOrFailedRequestsContinueAndFailuresAreReported()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         List<string> messages = [];
         TaskCompletionSource<bool> reported = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -154,7 +153,7 @@ public class NetworkTests
     [Fact]
     public async Task RequestsStoppedByOthersAreLeftAloneAndThoseOfUntrackedContextsContinue()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         List<string> tried = [];
         await page.RouteAsync(RequestUrl, _ => { tried.Add("route"); return Task.CompletedTask; }, cancellationToken: TestContext.Current.CancellationToken);
@@ -177,7 +176,7 @@ public class NetworkTests
     [Fact]
     public async Task RemovedRoutesStopHandlingAndTheirInterceptsAreRemoved()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         RouteRegistration first = await page.RouteAsync(RequestUrl, _ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
         await page.RouteAsync(RequestUrl, _ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
@@ -194,7 +193,7 @@ public class NetworkTests
     [Fact]
     public async Task DisposalRemovesInterceptsAndTheNetworkSubscriptionOfASessionItDoesNotOwn()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         await page.RouteAsync(RequestUrl, _ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
         string networkSubscription = (string)session.RemoteEnd.ResultsFor("session.subscribe").Last()["subscription"]!;
@@ -208,7 +207,7 @@ public class NetworkTests
     [Fact]
     public async Task RunAndWaitReturnsTheFirstMatchingRequestOrResponseOfThePage()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         BeforeRequestSentEventArgs byUrl = await page.RunAndWaitForRequestAsync(() => RaiseRequestsAsync(session, page.Id), RequestUrl, cancellationToken: TestContext.Current.CancellationToken);
@@ -229,11 +228,11 @@ public class NetworkTests
     [Fact]
     public async Task RunAndWaitTimesOutOrFailsWithTheCondition()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task<BeforeRequestSentEventArgs> never = page.RunAndWaitForRequestAsync(() => Task.CompletedTask, RequestUrl, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException timeout = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, never));
+        WebDriverBiDiTimeoutException timeout = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(never));
         InvalidOperationException broken = await Assert.ThrowsAsync<InvalidOperationException>(() => page.RunAndWaitForResponseAsync(() => RaiseResponseAsync(session, page.Id), _ => throw new InvalidOperationException("condition broke"), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal($"Timed out after 1 seconds waiting for a request to {RequestUrl}.", timeout.Message);
@@ -243,18 +242,18 @@ public class NetworkTests
     [Fact]
     public async Task EventsOfUntrackedContextsAreNotOffered()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task<ResponseCompletedEventArgs> wait = page.RunAndWaitForResponseAsync(() => RaiseResponseAsync(session, "untracked-context"), RequestUrl, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, wait));
+        await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(wait));
     }
 
     [Fact]
     public async Task BrowserRoutesAddAnInterceptForEveryPage()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         RouteRegistration exact = await page.Browser.RouteAsync(RequestUrl, _ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
@@ -270,7 +269,7 @@ public class NetworkTests
     [Fact]
     public async Task PageRoutesAreTriedBeforeBrowserRoutesEachNewestFirst()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         List<string> tried = [];
         TaskCompletionSource<Route> fulfilled = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -295,7 +294,7 @@ public class NetworkTests
     [Fact]
     public async Task RequestsOfAnotherBrowserStoppedByABrowserRouteContinueAtOnce()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         Browser other = await group.CreateBrowserAsync(cancellationToken: TestContext.Current.CancellationToken);
         Page otherPage = await other.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -312,7 +311,7 @@ public class NetworkTests
     [Fact]
     public async Task RequestsOfNoPageGoToTheBrowserOfTheirUserContext()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         TaskCompletionSource<Route> routed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await page.Browser.RouteAsync(RequestUrl, async route =>
@@ -339,7 +338,7 @@ public class NetworkTests
     [Fact]
     public async Task HandlerThatDecidesThenThrowsIsReportedWithoutContinuing()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         TaskCompletionSource<string> reported = new(TaskCreationOptions.RunContinuationsAsynchronously);
         group.OnLogMessage.AddObserver(e => reported.TrySetResult(e.Message));
@@ -361,7 +360,7 @@ public class NetworkTests
     [Fact]
     public async Task BrowserRoutesAreRemovedByRemovalUnroutingOrClosingTheBrowser()
     {
-        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, BrowserGroup group, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         Browser created = await group.CreateBrowserAsync(cancellationToken: TestContext.Current.CancellationToken);
         RouteRegistration removed = await page.Browser.RouteAsync(RequestUrl, _ => Task.CompletedTask, cancellationToken: TestContext.Current.CancellationToken);
@@ -380,8 +379,8 @@ public class NetworkTests
 
     private static async Task<GroupPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new GroupPage(driver, session, group, page, time);
@@ -459,16 +458,5 @@ public class NetworkTests
         return session.RemoteEnd.RaiseEventAsync("network.responseCompleted", parameters);
     }
 
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(TimeSpan.FromMilliseconds(100));
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        return await operation;
-    }
-
-    private sealed record GroupPage(BiDiDriver Driver, FakeSession Session, BrowserGroup Group, Page Page, FakeTimeProvider Time);
+    private sealed record GroupPage(BiDiDriver Driver, FakeSession Session, BrowserGroup Group, Page Page, VirtualClock Time);
 }

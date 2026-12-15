@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using WebDriverBiDi.Input;
@@ -23,12 +22,12 @@ public class FormControlTests
     [Fact]
     public async Task CheckClicksAnUncheckedBoxOnceItIsReadyThenConfirmsIt()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("box-1"));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Checked("unchecked"), Checked("checked")]), new ScriptAnswer(Readiness, [NotReady("hidden"), Ready()]));
 
-        await DriveAsync(time, page.Locate(new CssLocator("input")).CheckAsync(new PointerActionOptions() { Modifiers = KeyModifiers.Shift }, TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("input")).CheckAsync(new PointerActionOptions() { Modifiers = KeyModifiers.Shift }, TestContext.Current.CancellationToken));
 
         IReadOnlyList<JsonObject> reads = ScriptCalls(session, CheckedQuery);
         Assert.Equal(2, reads.Count);
@@ -47,7 +46,7 @@ public class FormControlTests
     [InlineData(false, "indeterminate")]
     public async Task ElementAlreadyInTheStateIsNotClicked(bool isChecked, string state)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("box-1"));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Checked(state)]));
@@ -61,7 +60,7 @@ public class FormControlTests
     [Fact]
     public async Task UncheckClicksACheckedBoxThenConfirmsIt()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("box-1"));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Checked("checked"), Checked("unchecked")]), new ScriptAnswer(Readiness, [Ready()]));
@@ -74,7 +73,7 @@ public class FormControlTests
     [Fact]
     public async Task UncheckOfACheckedRadioButtonFailsWithoutAClick()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("radio-1"));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Checked("checked", isRadio: true)]));
@@ -90,7 +89,7 @@ public class FormControlTests
     [InlineData(false, "checked", "uncheck")]
     public async Task ClickThatDoesNotChangeTheStateFails(bool isChecked, string state, string verb)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("box-1"));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Checked(state)]), new ScriptAnswer(Readiness, [Ready()]));
@@ -104,7 +103,7 @@ public class FormControlTests
     [Fact]
     public async Task CheckOfAnElementThatCannotBeCheckedFailsAtOnce()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Received("error:notcheckable")]));
@@ -119,13 +118,13 @@ public class FormControlTests
     [InlineData(1, "the element was removed from the document")]
     public async Task CheckThatCannotReadTheStateInTimeSaysWhy(int matches, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(matches));
         AnswerScripts(session, new ScriptAnswer(CheckedQuery, [Received("error:notconnected")]));
 
         Task check = page.Locate(new CssLocator("input")).CheckAsync(new PointerActionOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, check));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(check));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"input\" to report whether it is checked; {observed}.", exception.Message);
     }
@@ -133,7 +132,7 @@ public class FormControlTests
     [Fact]
     public async Task SelectOptionWaitsForTheElementAndSendsEachOptionByWhatMatchesIt()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("select-1"));
         AnswerScripts(
@@ -141,7 +140,7 @@ public class FormControlTests
             new ScriptAnswer(StatesQuery, [Status("failure", new StatusDetail("missingState", "disabled")), Status("success")]),
             new ScriptAnswer(SelectOptions, [Status("missing", new StatusDetail("index", 1)), Status("disabled", new StatusDetail("index", 0)), Status("notconnected"), Selected("red", "blue", "green")]));
 
-        IReadOnlyList<string> values = await DriveAsync(time, page.Locate(new CssLocator("select")).SelectOptionAsync([SelectOption.ByValue("red"), SelectOption.ByLabel("Blue"), SelectOption.ByIndex(2)], cancellationToken: TestContext.Current.CancellationToken));
+        IReadOnlyList<string> values = await time.DriveAsync(page.Locate(new CssLocator("select")).SelectOptionAsync([SelectOption.ByValue("red"), SelectOption.ByLabel("Blue"), SelectOption.ByIndex(2)], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(["red", "blue", "green"], values);
         Assert.Equal(5, ScriptCalls(session, StatesQuery).Count);
@@ -160,7 +159,7 @@ public class FormControlTests
     [InlineData(1, "success", "disabled", "the option matching label \"Blue\" was disabled")]
     public async Task SelectOptionThatTimesOutSaysWhy(int matches, string states, string? selection, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(matches));
         JsonObject stateResult = states switch
@@ -172,7 +171,7 @@ public class FormControlTests
         AnswerScripts(session, new ScriptAnswer(StatesQuery, [stateResult]), new ScriptAnswer(SelectOptions, [Status(selection ?? "selected", new StatusDetail("index", 0))]));
 
         Task<IReadOnlyList<string>> select = page.Locate(new CssLocator("select")).SelectOptionAsync([SelectOption.ByLabel("Blue")], new ActionOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, select));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(select));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"select\" to be ready to have options selected; {observed}.", exception.Message);
     }
@@ -182,7 +181,7 @@ public class FormControlTests
     [InlineData("notmultiple", "css \"select\" is a <select> element that takes one option, but 2 were given.")]
     public async Task SelectOptionMisuseFailsAtOnce(string status, string message)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("select-1"));
         AnswerScripts(session, new ScriptAnswer(SelectOptions, [Status(status)]));
@@ -196,7 +195,7 @@ public class FormControlTests
     [Fact]
     public async Task SelectingNoOptionsSendsAnEmptyList()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("select-1"));
         AnswerScripts(session, new ScriptAnswer(StatesQuery, [Status("success")]), new ScriptAnswer(SelectOptions, [Selected()]));
@@ -218,12 +217,12 @@ public class FormControlTests
     [Fact]
     public async Task SetInputFilesWaitsForTheElementThenSetsTheFiles()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] lookups = [0];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => Interlocked.Increment(ref lookups[0]) == 1 ? ProtocolJson.Nodes(0) : ProtocolJson.Nodes("file-1"));
 
-        await DriveAsync(time, page.Locate(new CssLocator("input")).SetInputFilesAsync(["/tmp/a.txt", "/tmp/b.txt"], cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("input")).SetInputFilesAsync(["/tmp/a.txt", "/tmp/b.txt"], cancellationToken: TestContext.Current.CancellationToken));
 
         JsonObject parameters = Assert.Single(session.RemoteEnd.CommandsFor("input.setFiles"))["params"]!.AsObject();
         Assert.Equal(page.Id, (string?)parameters["context"]);
@@ -234,11 +233,11 @@ public class FormControlTests
     [Fact]
     public async Task SetInputFilesThatFindsNoElementTimesOut()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task set = page.Locate(new CssLocator("input")).SetInputFilesAsync([], TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, set));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(set));
 
         Assert.Equal("Timed out after 1 seconds waiting for css \"input\" to be attached; no element matched.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("input.setFiles"));
@@ -246,8 +245,8 @@ public class FormControlTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -318,23 +317,6 @@ public class FormControlTests
     private static IReadOnlyList<JsonObject> ScriptCalls(FakeSession session, string functionFragment)
     {
         return [.. session.RemoteEnd.CommandsFor("script.callFunction").Where(command => ((string)command["params"]!["functionDeclaration"]!).Contains(functionFragment))];
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
-    }
-
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        await DriveAsync(time, (Task)operation);
-        return await operation;
     }
 
     private sealed record StatusDetail(string Name, object Value);

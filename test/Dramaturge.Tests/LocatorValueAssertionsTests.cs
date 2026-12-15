@@ -8,7 +8,6 @@ namespace Dramaturge;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using static Dramaturge.Assertions;
@@ -21,7 +20,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task TextIsComparedWithWhiteSpaceNormalized()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("p-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Array(String("  Hello \n  world "))));
@@ -35,7 +34,7 @@ public class LocatorValueAssertionsTests
         await expectations.ToContainTextAsync("LO WO", ignoreCase: true, cancellationToken: token);
         await expectations.ToContainTextAsync(new Regex("wor"), cancellationToken: token);
         await expectations.Not.ToContainTextAsync("LO WO", cancellationToken: token);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveTextAsync("Hello", timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveTextAsync("Hello", timeout: Timeout, cancellationToken: token)));
 
         Assert.Equal("Expected css \"p\" to have text \"Hello\"; received \"Hello world\" after 1 seconds.", exception.Message);
         Assert.All(session.RemoteEnd.CommandsFor("script.callFunction"), call =>
@@ -50,16 +49,16 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task ExpectedTextIsDescribedWithHowItIsMatched()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("p-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Array(String("Hello"))));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("p")));
         CancellationToken token = TestContext.Current.CancellationToken;
 
-        ExpectationFailedException ignoringCase = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToContainTextAsync("bye", ignoreCase: true, timeout: Timeout, cancellationToken: token)));
-        ExpectationFailedException pattern = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveTextAsync(new Regex("bye", RegexOptions.IgnoreCase), timeout: Timeout, cancellationToken: token)));
-        ExpectationFailedException negated = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.Not.ToContainTextAsync(new Regex("ell"), timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException ignoringCase = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToContainTextAsync("bye", ignoreCase: true, timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException pattern = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveTextAsync(new Regex("bye", RegexOptions.IgnoreCase), timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException negated = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.Not.ToContainTextAsync(new Regex("ell"), timeout: Timeout, cancellationToken: token)));
 
         Assert.Equal("to contain text \"bye\" (ignoring case)", ignoringCase.Expected);
         Assert.Equal("to have text matching /bye/i", pattern.Expected);
@@ -69,7 +68,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task RenderedTextIsReadWhenAsked()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("p-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => (bool)parameters["arguments"]![0]!["value"]! ? ProtocolJson.Success(Array(String("Rendered"))) : ProtocolJson.Success(Array(Null())));
@@ -83,7 +82,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task RenderedTextOfAnElementThatIsNotHtmlIsRejected()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("text-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Array(Null())));
@@ -99,7 +98,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task ListOfTextsIsComparedWithEveryMatchInOrder()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("li-1", "li-2", "li-3"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Array(String("One"), String(" Two "), String("Three"))));
@@ -110,7 +109,7 @@ public class LocatorValueAssertionsTests
         await expectations.ToHaveTextAsync(["one", "TWO", "three"], ignoreCase: true, cancellationToken: token);
         await expectations.ToHaveTextAsync([new Regex("O"), new Regex("T"), new Regex("e$")], cancellationToken: token);
         await expectations.Not.ToHaveTextAsync(["One", "Three", "Two"], cancellationToken: token);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveTextAsync(["One", "Two"], timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveTextAsync(["One", "Two"], timeout: Timeout, cancellationToken: token)));
 
         Assert.Equal("Expected css \"li\" to have texts [\"One\", \"Two\"]; received [\"One\", \"Two\", \"Three\"] after 1 seconds.", exception.Message);
         JsonArray arguments = session.RemoteEnd.CommandsFor("script.callFunction")[0]["params"]!["arguments"]!.AsArray();
@@ -121,7 +120,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task ListOfTextsToContainIsFoundInOrderWithOtherElementsBetween()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("li-1", "li-2", "li-3"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Array(String("First item"), String("Second item"), String("Third item"))));
@@ -132,7 +131,7 @@ public class LocatorValueAssertionsTests
         await expectations.ToContainTextAsync(["SECOND"], ignoreCase: true, cancellationToken: token);
         await expectations.ToContainTextAsync([new Regex("^Sec"), new Regex("ird")], cancellationToken: token);
         await expectations.ToContainTextAsync(System.Array.Empty<string>(), cancellationToken: token);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToContainTextAsync(["Third", "First"], timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToContainTextAsync(["Third", "First"], timeout: Timeout, cancellationToken: token)));
 
         Assert.Equal("to contain texts [\"Third\", \"First\"]", exception.Expected);
     }
@@ -140,13 +139,13 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task ListOfTextsWithNoMatchingElementIsEmpty()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(0));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("li")));
 
         await expectations.ToHaveTextAsync(System.Array.Empty<string>(), cancellationToken: TestContext.Current.CancellationToken);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToContainTextAsync(["One"], timeout: Timeout, cancellationToken: TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToContainTextAsync(["One"], timeout: Timeout, cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal("[]", exception.Actual);
         Assert.Empty(session.RemoteEnd.CommandsFor("script.callFunction"));
@@ -155,7 +154,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task ValueIsComparedAsItIs()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(String(" Ada ")));
@@ -163,7 +162,7 @@ public class LocatorValueAssertionsTests
 
         await expectations.ToHaveValueAsync(" Ada ", cancellationToken: TestContext.Current.CancellationToken);
         await expectations.ToHaveValueAsync(new Regex("Ad"), cancellationToken: TestContext.Current.CancellationToken);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveValueAsync("Ada", Timeout, TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveValueAsync("Ada", Timeout, TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"input\" to have value \"Ada\"; received \" Ada \" after 1 seconds.", exception.Message);
         Assert.Contains("state.readValue(element)", (string?)session.RemoteEnd.CommandsFor("script.callFunction")[0]["params"]!["functionDeclaration"]);
@@ -172,7 +171,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task ValueOfAnElementWithoutOneIsRejected()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Null()));
@@ -185,7 +184,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task AttributeIsExpectedWithOrWithoutAValue()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => (string?)parameters["arguments"]![1]!["value"] switch
@@ -208,9 +207,9 @@ public class LocatorValueAssertionsTests
         await expectations.ToHaveIdAsync(new Regex("ai"), cancellationToken: token);
         await expectations.ToHaveClassAsync("primary wide", cancellationToken: token);
         await expectations.ToHaveClassAsync(new Regex(@"\bwide\b"), cancellationToken: token);
-        ExpectationFailedException value = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveAttributeAsync("data-role", "admin", timeout: Timeout, cancellationToken: token)));
-        ExpectationFailedException missing = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveAttributeAsync("title", Timeout, token)));
-        ExpectationFailedException classes = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveClassAsync("primary", Timeout, token)));
+        ExpectationFailedException value = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveAttributeAsync("data-role", "admin", timeout: Timeout, cancellationToken: token)));
+        ExpectationFailedException missing = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveAttributeAsync("title", Timeout, token)));
+        ExpectationFailedException classes = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveClassAsync("primary", Timeout, token)));
 
         Assert.Equal("Expected css \"input\" to have attribute \"data-role\" with value \"admin\"; received data-role=\"person\" after 1 seconds.", value.Message);
         Assert.Equal("Expected css \"input\" to have attribute \"title\"; received no \"title\" attribute after 1 seconds.", missing.Message);
@@ -221,7 +220,7 @@ public class LocatorValueAssertionsTests
     [Fact]
     public async Task CssIsComparedWithTheComputedValue()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(String("rgb(0, 0, 0)")));
@@ -229,7 +228,7 @@ public class LocatorValueAssertionsTests
 
         await expectations.ToHaveCssAsync("color", "rgb(0, 0, 0)", cancellationToken: TestContext.Current.CancellationToken);
         await expectations.ToHaveCssAsync("color", new Regex(@"^rgb\("), cancellationToken: TestContext.Current.CancellationToken);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToHaveCssAsync("color", "black", Timeout, TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToHaveCssAsync("color", "black", Timeout, TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"div\" to have CSS \"color\" with value \"black\"; received \"rgb(0, 0, 0)\" after 1 seconds.", exception.Message);
         JsonObject call = session.RemoteEnd.CommandsFor("script.callFunction")[0]["params"]!.AsObject();
@@ -239,8 +238,8 @@ public class LocatorValueAssertionsTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -259,16 +258,5 @@ public class LocatorValueAssertionsTests
     private static JsonObject String(string value)
     {
         return new JsonObject() { ["type"] = "string", ["value"] = value };
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

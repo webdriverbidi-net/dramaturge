@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using static Dramaturge.Assertions;
@@ -20,12 +19,12 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task ExpectationIsCheckedAgainUntilItIsMet()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerScripts(session, Bool(false), Bool(true));
 
-        await DriveAsync(time, Expect(page.Locate(new CssLocator("div"))).ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(Expect(page.Locate(new CssLocator("div"))).ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         IReadOnlyList<JsonObject> calls = session.RemoteEnd.CommandsFor("script.callFunction");
         Assert.Equal(2, calls.Count);
@@ -36,12 +35,12 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task UnmetExpectationReportsWhatItLastSawAfterTheExpectTimeout()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerScripts(session, Bool(false));
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("div"))).ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("div"))).ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"div\" to be visible; received hidden after 2 seconds.", exception.Message);
         Assert.Equal("to be visible", exception.Expected);
@@ -52,11 +51,11 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task TimeoutCanBeGivenForOneExpectation()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(0));
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("div"))).ToBeVisibleAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("div"))).ToBeVisibleAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"div\" to be visible; no element matched after 1 seconds.", exception.Message);
         Assert.Null(exception.Actual);
@@ -74,7 +73,7 @@ public class LocatorAssertionsTests
     [InlineData("inviewport", false)]
     public async Task NoMatchingElementMeetsOnlyTheExpectationsItSatisfies(string matcher, bool holds)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(0));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("div")));
@@ -89,14 +88,14 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task NegatedExpectationWaitsForTheConditionToStopHolding()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerScripts(session, Bool(true), Bool(true), Bool(false));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("div")));
 
         await expectations.Not.Not.ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await DriveAsync(time, expectations.Not.ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(expectations.Not.ToBeVisibleAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(3, session.RemoteEnd.CommandsFor("script.callFunction").Count);
     }
@@ -104,11 +103,11 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task NegatedExpectationReportsTheNegation()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("div"))).Not.ToBeAttachedAsync(cancellationToken: TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("div"))).Not.ToBeAttachedAsync(cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"div\" not to be attached; received attached after 2 seconds.", exception.Message);
         Assert.Equal("not to be attached", exception.Expected);
@@ -117,7 +116,7 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task MoreThanOneMatchingElementFailsAtOnce()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1", "div-2"));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("div")));
@@ -131,14 +130,14 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task CountIsCheckedAgainstEveryMatch()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] lookups = [0];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => ProtocolJson.Nodes(Interlocked.Increment(ref lookups[0]) == 1 ? 2 : 3));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("li")));
 
-        await DriveAsync(time, expectations.ToHaveCountAsync(3, cancellationToken: TestContext.Current.CancellationToken));
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.Not.ToHaveCountAsync(3, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        await time.DriveAsync(expectations.ToHaveCountAsync(3, cancellationToken: TestContext.Current.CancellationToken));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.Not.ToHaveCountAsync(3, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"li\" not to have count 3; received 3 after 1 seconds.", exception.Message);
         Assert.All(session.RemoteEnd.CommandsFor("browsingContext.locateNodes"), lookup => Assert.False(lookup["params"]!.AsObject().ContainsKey("maxNodeCount")));
@@ -155,7 +154,7 @@ public class LocatorAssertionsTests
     [InlineData("checked", "indeterminate", false, "indeterminate")]
     public async Task StateExpectationsReadTheStateTheLibraryReports(string matcher, string received, bool holds, string actual)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, Received(received));
@@ -174,7 +173,7 @@ public class LocatorAssertionsTests
     [InlineData("checked", "error:notcheckable", "css \"input\" is not a checkbox or radio button.")]
     public async Task StateExpectationsRejectElementsWithoutTheState(string matcher, string received, string message)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, Received(received));
@@ -188,12 +187,12 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task ElementRemovedWhileItIsCheckedIsCheckedAgain()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Received("error:notconnected"), Received("enabled"));
 
-        await DriveAsync(time, Expect(page.Locate(new CssLocator("button"))).ToBeEnabledAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(Expect(page.Locate(new CssLocator("button"))).ToBeEnabledAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(2, session.RemoteEnd.CommandsFor("browsingContext.locateNodes").Count);
     }
@@ -201,12 +200,12 @@ public class LocatorAssertionsTests
     [Fact]
     public async Task ElementRemovedEveryTimeItIsCheckedIsReported()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Received("error:notconnected"));
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("button"))).ToBeEnabledAsync(cancellationToken: TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("button"))).ToBeEnabledAsync(cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"button\" to be enabled; the element was removed from the document after 2 seconds.", exception.Message);
         Assert.Null(exception.Actual);
@@ -218,7 +217,7 @@ public class LocatorAssertionsTests
     [InlineData("inviewport", "inspector.isElementInViewPort(element)", "in the viewport", "outside the viewport")]
     public async Task ElementReadsAreCheckedInTheSandbox(string matcher, string function, string whenTrue, string whenFalse)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("div")));
@@ -238,11 +237,11 @@ public class LocatorAssertionsTests
         });
     }
 
-    private static Task Run(LocatorAssertions expectations, string matcher, FakeTimeProvider time)
+    private static Task Run(LocatorAssertions expectations, string matcher, VirtualClock time)
     {
         TimeSpan timeout = TimeSpan.FromSeconds(1);
         CancellationToken token = TestContext.Current.CancellationToken;
-        return DriveAsync(time, matcher switch
+        return time.DriveAsync(matcher switch
         {
             "visible" => expectations.ToBeVisibleAsync(timeout, token),
             "hidden" => expectations.ToBeHiddenAsync(timeout, token),
@@ -259,8 +258,8 @@ public class LocatorAssertionsTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, ExpectTimeout = ExpectTimeout, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -282,16 +281,5 @@ public class LocatorAssertionsTests
     {
         JsonObject value = new() { ["type"] = "string", ["value"] = received };
         return new JsonObject() { ["type"] = "object", ["value"] = new JsonArray(new JsonArray("received", value), new JsonArray("isRadio", Bool(false))) };
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

@@ -8,7 +8,6 @@ namespace Dramaturge;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using static Dramaturge.Assertions;
 
@@ -21,7 +20,7 @@ public class PageAssertionsTests
     [Fact]
     public async Task UrlExpectationIsMetAtOnceOrWhenTheUrlChanges()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         PageAssertions expectations = Expect(page);
         CancellationToken token = TestContext.Current.CancellationToken;
@@ -42,10 +41,10 @@ public class PageAssertionsTests
     [Fact]
     public async Task UrlThatNeverMatchesReportsTheUrlSeen()
     {
-        (BiDiDriver driver, FakeSession _, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession _, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page).ToHaveUrlAsync("https://example.com/other", cancellationToken: TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page).ToHaveUrlAsync("https://example.com/other", cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal($"Expected the page to have URL \"https://example.com/other\"; received \"{PageUrl}\" after 5 seconds.", exception.Message);
         Assert.Equal("to have URL \"https://example.com/other\"", exception.Expected);
@@ -56,7 +55,7 @@ public class PageAssertionsTests
     [Fact]
     public async Task UrlExpectationEndsWhenThePageIsClosed()
     {
-        (BiDiDriver driver, FakeSession _, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession _, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task expectation = Expect(page).ToHaveUrlAsync("https://example.com/never", cancellationToken: TestContext.Current.CancellationToken);
@@ -69,14 +68,14 @@ public class PageAssertionsTests
     [Fact]
     public async Task TitleIsReadInTheSandboxUntilItMatches()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] calls = [0];
         session.RemoteEnd.AnswerWith("script.callFunction", _ => ProtocolJson.Success(String(Interlocked.Increment(ref calls[0]) == 1 ? "Loading" : "  Home \n page ")));
         PageAssertions expectations = Expect(page);
         CancellationToken token = TestContext.Current.CancellationToken;
 
-        await DriveAsync(time, expectations.ToHaveTitleAsync("Home  page", cancellationToken: token));
+        await time.DriveAsync(expectations.ToHaveTitleAsync("Home  page", cancellationToken: token));
         await expectations.ToHaveTitleAsync("HOME PAGE", ignoreCase: true, cancellationToken: token);
         await expectations.ToHaveTitleAsync(new Regex("^Home page$"), cancellationToken: token);
         await expectations.Not.ToHaveTitleAsync("Loading", cancellationToken: token);
@@ -92,11 +91,11 @@ public class PageAssertionsTests
     [Fact]
     public async Task TitleThatNeverMatchesReportsTheTitleSeen()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(String("Home")));
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page).Not.ToHaveTitleAsync(new Regex("ome"), Timeout, TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page).Not.ToHaveTitleAsync(new Regex("ome"), Timeout, TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected the page not to have title matching /ome/; received \"Home\" after 1 seconds.", exception.Message);
         Assert.Equal("\"Home\"", exception.Actual);
@@ -105,14 +104,14 @@ public class PageAssertionsTests
     [Fact]
     public async Task TitleReadFailingWhileTheFrameNavigatesIsRetried()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] calls = [0];
         session.RemoteEnd.AnswerWith("script.callFunction", _ => Interlocked.Increment(ref calls[0]) == 1
             ? FakeResponse.Failure("unknown error", "Inspected target navigated or closed", new FakeEvent("browsingContext.navigationStarted", NavigationStarted(page.Id)))
             : new FakeResponse(ProtocolJson.Success(String("Home"))));
 
-        await DriveAsync(time, Expect(page).ToHaveTitleAsync("Home", cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(Expect(page).ToHaveTitleAsync("Home", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(2, calls[0]);
     }
@@ -120,11 +119,11 @@ public class PageAssertionsTests
     [Fact]
     public async Task TitleThatIsNeverReadReportsWhy()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", _ => FakeResponse.Failure("unknown error", "gone", new FakeEvent("browsingContext.navigationStarted", NavigationStarted(page.Id))));
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page).ToHaveTitleAsync("Home", timeout: Timeout, cancellationToken: TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page).ToHaveTitleAsync("Home", timeout: Timeout, cancellationToken: TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected the page to have title \"Home\"; the frame navigated while the title was read after 1 seconds.", exception.Message);
         Assert.Null(exception.Actual);
@@ -134,7 +133,7 @@ public class PageAssertionsTests
     [Fact]
     public async Task TitleReadTimingOutEndsTheExpectation()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync(commandsOnTheRealClock: true);
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.NeverAnswer("script.callFunction");
 
@@ -146,17 +145,17 @@ public class PageAssertionsTests
     [Fact]
     public async Task TitleReadLetsOtherErrorsThrough()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", _ => FakeResponse.Failure("unknown error", "Something else"));
 
         await Assert.ThrowsAsync<WebDriverBiDiCommandException>(() => Expect(page).ToHaveTitleAsync("Home", cancellationToken: TestContext.Current.CancellationToken));
     }
 
-    private static async Task<TimedPage> OpenPageAsync()
+    private static async Task<TimedPage> OpenPageAsync(bool commandsOnTheRealClock = false)
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(commandsOnTheRealClock ? null : time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await page.NavigateAsync(PageUrl, cancellationToken: TestContext.Current.CancellationToken);
@@ -171,16 +170,5 @@ public class PageAssertionsTests
     private static JsonObject String(string value)
     {
         return new JsonObject() { ["type"] = "string", ["value"] = value };
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

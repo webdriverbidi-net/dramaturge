@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using static Dramaturge.Assertions;
@@ -28,7 +27,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task PageSnapshotIsTakenByTheLibraryInTheSandbox()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", Snapshot(Node("heading", "Title", children: [], level: 1, reference: "e1"), "- heading \"Title\" [level=1] [ref=e1]", new SnapshotReference("e1", "h1-1")));
 
@@ -47,7 +46,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task TreeHoldsEveryNodeWithItsStates()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         JsonObject tree = Node(
             "fragment",
@@ -93,7 +92,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task FramesArePutBeneathTheirIframeNodes()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         Frame child = page.Frames[1];
         JsonObject mainTree = Node("fragment", string.Empty, [Node("main", string.Empty, [Node("iframe", string.Empty, [], reference: "e2"), Node("iframe", string.Empty, [], reference: "e3")], reference: "e1")]);
@@ -117,7 +116,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task FramesAreLeftEmptyWhenNotIncluded()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", SnapshotOf(Node("fragment", string.Empty, [Node("iframe", string.Empty, [])]), "- iframe", [Window(page.Frames[1].Id)]));
 
@@ -130,12 +129,12 @@ public class AriaSnapshotTests
     [Fact]
     public async Task FrameNotYetTrackedIsWaitedForUntilTheBudgetIsSpent()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync(TimeSpan.FromSeconds(1));
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync(TimeSpan.FromSeconds(1));
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", SnapshotOf(Node("fragment", string.Empty, [Node("iframe", string.Empty, [])]), "- iframe", [Window("untracked")]));
 
         Task<AriaSnapshot> snapshot = page.AriaSnapshotAsync(cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, snapshot));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(snapshot));
 
         Assert.Equal("Timed out after 1 seconds waiting for the frame untracked to be tracked.", exception.Message);
     }
@@ -143,7 +142,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task FrameKeepsItsRefPrefixFromOneSnapshotToTheNext()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         FakeContext second = await session.CreateFrameAsync(page.Id);
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
@@ -161,13 +160,13 @@ public class AriaSnapshotTests
     [Fact]
     public async Task LocatorSnapshotWaitsForOneElementAndStartsThere()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] locates = [0];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => Interlocked.Increment(ref locates[0]) == 1 ? ProtocolJson.Nodes(0) : ProtocolJson.Nodes("main-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", SnapshotOf(Node("fragment", string.Empty, [Node("main", string.Empty, [])]), "- main"));
 
-        AriaSnapshot snapshot = await DriveAsync(time, page.Locate(new CssLocator("main")).AriaSnapshotAsync(new AriaSnapshotOptions() { IncludeRefs = false }, cancellationToken: TestContext.Current.CancellationToken));
+        AriaSnapshot snapshot = await time.DriveAsync(page.Locate(new CssLocator("main")).AriaSnapshotAsync(new AriaSnapshotOptions() { IncludeRefs = false }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("- main", snapshot.ToString());
         Assert.Equal("main-1", (string?)Assert.Single(session.RemoteEnd.CommandsFor("script.callFunction"))["params"]!["arguments"]![0]!["sharedId"]);
@@ -176,7 +175,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task LocatorSnapshotOfSeveralElementsIsAmbiguous()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
@@ -186,7 +185,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task RefLocatorFindsItsElementWhileItIsInItsDocument()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         bool[] connected = [true];
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => ((string?)parameters["functionDeclaration"])!.Contains("isConnected")
@@ -211,7 +210,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task RefLocatorFailsAtOnceWhenItsDocumentIsGone()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", SnapshotOf(Node("fragment", string.Empty, [Node("button", "Go", [], reference: "e1")]), "- button \"Go\" [ref=e1]", new SnapshotReference("e1", "button-1")));
         AriaSnapshot snapshot = await page.AriaSnapshotAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -226,7 +225,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task UnknownRefIsRejected()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", SnapshotOf(Node("fragment", string.Empty, []), string.Empty));
         AriaSnapshot snapshot = await page.AriaSnapshotAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -240,13 +239,13 @@ public class AriaSnapshotTests
     [Fact]
     public async Task SnapshotExpectationIsCheckedAgainUntilItMatches()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("nav-1"));
         int[] matches = [0];
         AnswerMatches(session, null, () => Interlocked.Increment(ref matches[0]) >= 2, "- navigation");
 
-        await DriveAsync(time, Expect(page.Locate(new CssLocator("nav"))).ToMatchAriaSnapshotAsync("\r\n    - navigation\r\n\r\n", cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(Expect(page.Locate(new CssLocator("nav"))).ToMatchAriaSnapshotAsync("\r\n    - navigation\r\n\r\n", cancellationToken: TestContext.Current.CancellationToken));
 
         IReadOnlyList<JsonObject> calls = session.RemoteEnd.CommandsFor("script.callFunction");
         Assert.Equal(3, calls.Count);
@@ -259,12 +258,12 @@ public class AriaSnapshotTests
     [Fact]
     public async Task UnmetSnapshotExpectationShowsTheDifference()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("list-1"));
         AnswerMatches(session, null, () => false, "- list:\n  - listitem: a\n  - listitem: x\n  - listitem: c");
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("ul"))).ToMatchAriaSnapshotAsync(
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("ul"))).ToMatchAriaSnapshotAsync(
             """
                 - list:
                   - listitem: a
@@ -296,12 +295,12 @@ public class AriaSnapshotTests
     [Fact]
     public async Task EmptySnapshotIsShownAsAnEmptyReceivedLine()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerMatches(session, null, () => false, string.Empty);
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("div"))).ToMatchAriaSnapshotAsync("- button", TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("div"))).ToMatchAriaSnapshotAsync("- button", TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
 
         Assert.EndsWith("\n- expected\n+ received\n\n- - button\n+", exception.Message);
         Assert.Equal(string.Empty, exception.Actual);
@@ -310,12 +309,12 @@ public class AriaSnapshotTests
     [Fact]
     public async Task NegatedSnapshotExpectationShowsWhatMatched()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("nav-1"));
         AnswerMatches(session, null, () => true, "- navigation");
 
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, Expect(page.Locate(new CssLocator("nav"))).Not.ToMatchAriaSnapshotAsync("- navigation", TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("nav"))).Not.ToMatchAriaSnapshotAsync("- navigation", TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"nav\" not to match aria snapshot; the snapshot matched after 1 seconds.\nReceived:\n- navigation", exception.Message);
     }
@@ -323,14 +322,14 @@ public class AriaSnapshotTests
     [Fact]
     public async Task SnapshotExpectationWithoutAnElementSaysSo()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(0));
         AnswerMatches(session, null, () => true, string.Empty);
         LocatorAssertions expectations = Expect(page.Locate(new CssLocator("nav")));
 
         await expectations.Not.ToMatchAriaSnapshotAsync("- navigation", cancellationToken: TestContext.Current.CancellationToken);
-        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => DriveAsync(time, expectations.ToMatchAriaSnapshotAsync("- navigation", TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        ExpectationFailedException exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(expectations.ToMatchAriaSnapshotAsync("- navigation", TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
 
         Assert.Equal("Expected css \"nav\" to match aria snapshot; no element matched after 1 seconds.", exception.Message);
         Assert.Null(exception.Actual);
@@ -339,7 +338,7 @@ public class AriaSnapshotTests
     [Fact]
     public async Task InvalidSnapshotTemplateIsRejectedAtOnce()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerMatches(session, "Invalid aria snapshot template, line 1: Unknown role \"buton\"", () => true, string.Empty);
 
@@ -366,8 +365,8 @@ public class AriaSnapshotTests
 
     private static async Task<TimedPage> OpenPageAsync(TimeSpan? actionTimeout = null)
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         DramaturgeOptions options = new() { PollInterval = PollInterval, TimeProvider = time, ActionTimeout = actionTimeout ?? TimeSpan.FromSeconds(30) };
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, options, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -376,7 +375,7 @@ public class AriaSnapshotTests
 
     private static async Task<TimedPage> OpenPageWithFrameAsync()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await session.CreateFrameAsync(page.Id);
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -453,29 +452,6 @@ public class AriaSnapshotTests
     private static JsonObject Null()
     {
         return new JsonObject() { ["type"] = "null" };
-    }
-
-    // Moves fake time on by one poll interval at a time until the operation completes.
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
-    }
-
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        return await operation;
     }
 
     private sealed record SnapshotReference(string Ref, string SharedId);

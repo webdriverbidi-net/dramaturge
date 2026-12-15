@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using WebDriverBiDi.Input;
@@ -19,7 +18,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task FocusAndBlurCallTheElementInTheSandbox()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, [Readiness("ready")], [true]);
@@ -40,12 +39,12 @@ public class KeyboardActionTests
     [Fact]
     public async Task FocusWaitsForAMatchAndRejectsSeveral()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(0));
 
         Task focus = page.Locate(new CssLocator("input")).FocusAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException timeout = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, focus));
+        WebDriverBiDiTimeoutException timeout = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(focus));
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
         Assert.Equal("Timed out after 1 seconds waiting for css \"input\" to be focused; no element matched.", timeout.Message);
@@ -56,7 +55,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task PressFocusesThenPressesTheKeyWithItsModifiers()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, [Readiness("ready")], [true]);
@@ -75,7 +74,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task PressSequentiallyTypesEachCharacterWithTheDelayBetween()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, [Readiness("ready")], [true]);
@@ -91,12 +90,12 @@ public class KeyboardActionTests
     [Fact]
     public async Task FillWaitsForReadinessThenSelectsAndTypesOverTheText()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, [NotReady("hidden"), Readiness("needsscroll"), Readiness("ready")], [false, true]);
 
-        await DriveAsync(time, page.Locate(new CssLocator("input")).FillAsync("héllo", cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("input")).FillAsync("héllo", cancellationToken: TestContext.Current.CancellationToken));
 
         IReadOnlyList<JsonObject> checks = ScriptCalls(session, "isInteractionReady");
         Assert.Equal(4, checks.Count);
@@ -114,7 +113,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task ClearChecksForClearingThenDeletesTheSelectedText()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, [Readiness("ready")], [true]);
@@ -129,7 +128,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task ForcedFillSkipsTheReadinessCheck()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("input-1"));
         AnswerScripts(session, [NotReady("hidden")], [true]);
@@ -148,7 +147,7 @@ public class KeyboardActionTests
     [InlineData("input", "not-a-type")]
     public async Task FillTypesIntoElementsWhoseValueIsText(string localName, string? inputType)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", Element(localName, inputType));
         AnswerScripts(session, [Readiness("ready")], [true]);
@@ -164,7 +163,7 @@ public class KeyboardActionTests
     [InlineData(" range ")]
     public async Task FillRejectsInputsWhoseValueIsNotTypedAtOnce(string inputType)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", Element("input", inputType));
 
@@ -177,7 +176,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task FillRejectsAnElementThatCannotBeEditedAtOnce()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         AnswerScripts(session, [NotReady("noteditable")], [true]);
@@ -195,13 +194,13 @@ public class KeyboardActionTests
     [InlineData(1, null, false, "the element was removed from the document")]
     public async Task FillThatTimesOutSaysWhy(int matches, string? reason, bool selected, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(matches));
         AnswerScripts(session, [reason is null ? Readiness("ready") : NotReady(reason)], [selected]);
 
         Task fill = page.Locate(new CssLocator("input")).FillAsync("x", new ActionOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, fill));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(fill));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"input\" to be ready to be filled; {observed}.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("input.performActions"));
@@ -210,7 +209,7 @@ public class KeyboardActionTests
     [Fact]
     public async Task FillRejectsSeveralMatches()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
@@ -230,8 +229,8 @@ public class KeyboardActionTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -293,16 +292,5 @@ public class KeyboardActionTests
         JsonArray sources = session.RemoteEnd.CommandsFor("input.performActions")[command]["params"]!["actions"]!.AsArray();
         JsonArray actions = Assert.Single(sources, source => (string?)source!["type"] == "key")!["actions"]!.AsArray();
         return actions.Select(action => $"{action!["type"]}:{action["value"] ?? action["duration"]}");
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

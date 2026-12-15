@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 
@@ -18,7 +17,7 @@ public class DownloadTests
     [Fact]
     public async Task DownloadIsReportedAndItsEndMatchedByTheDownloadId()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         TaskCompletionSource<Download> reported = new(TaskCreationOptions.RunContinuationsAsynchronously);
         page.OnDownload.AddObserver(e => reported.TrySetResult(e.Download));
@@ -38,7 +37,7 @@ public class DownloadTests
     [Fact]
     public async Task EndsOfOtherDownloadsAreIgnoredAndACanceledOneHasNoFile()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Download download = await page.RunAndWaitForDownloadAsync(() => session.RemoteEnd.RaiseEventAsync("browsingContext.downloadWillBegin", WillBegin(page.Id, "navigation-1", "download-1")), cancellationToken: TestContext.Current.CancellationToken);
@@ -52,7 +51,7 @@ public class DownloadTests
     [Fact]
     public async Task DownloadsFromUntrackedContextsAreNotReported()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         List<string> urls = [];
         TaskCompletionSource<bool> tracked = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,13 +73,13 @@ public class DownloadTests
     [Fact]
     public async Task WaitsThatSeeNothingTimeOut()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task<Download> begin = page.RunAndWaitForDownloadAsync(() => Task.CompletedTask, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException notBegun = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, begin));
+        WebDriverBiDiTimeoutException notBegun = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(begin));
         Download unmatched = await page.RunAndWaitForDownloadAsync(() => session.RemoteEnd.RaiseEventAsync("browsingContext.downloadWillBegin", WillBegin(page.Id, null, "download-never-ends")), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException notEnded = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, unmatched.WaitForEndAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
+        WebDriverBiDiTimeoutException notEnded = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(unmatched.WaitForEndAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)));
 
         Assert.Equal("Timed out after 1 seconds waiting for a download to begin.", notBegun.Message);
         Assert.Equal("Timed out after 1 seconds waiting for the download of https://example.com/report.txt to end.", notEnded.Message);
@@ -89,7 +88,7 @@ public class DownloadTests
     [Fact]
     public async Task WaitIsCancelledByItsToken()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         using CancellationTokenSource cancellation = new();
 
@@ -102,7 +101,7 @@ public class DownloadTests
     [Fact]
     public async Task DownloadBehaviorIsSetForTheBrowsersUserContext()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         Browser browser = page.Browser;
 
@@ -121,8 +120,8 @@ public class DownloadTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -142,16 +141,5 @@ public class DownloadTests
         }
 
         return parameters;
-    }
-
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(TimeSpan.FromMilliseconds(100));
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        return await operation;
     }
 }

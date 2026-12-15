@@ -92,7 +92,7 @@ public class ElementLocatorTests
     [Fact]
     public async Task WaitLooksUpTheElementAgainUntilItIsVisible()
     {
-        FakeTimeProvider time = new();
+        VirtualClock time = new();
         (BiDiDriver driver, FakeSession session, BrowserGroup group) = await ConnectAsync(time);
         await using BiDiDriver ownedDriver = driver;
         await using BrowserGroup ownedGroup = group;
@@ -100,7 +100,7 @@ public class ElementLocatorTests
         AnswerInTurn(session, "browsingContext.locateNodes", ProtocolJson.Nodes(0), ProtocolJson.Nodes(0), ProtocolJson.Nodes(1));
         AnswerInTurn(session, "script.callFunction", ProtocolJson.Boolean(false), ProtocolJson.Boolean(true));
 
-        await DriveAsync(time, page.Locate(new CssLocator("#late")).WaitForAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("#late")).WaitForAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(4, session.RemoteEnd.CommandsFor("browsingContext.locateNodes").Count);
         Assert.Equal(2, session.RemoteEnd.CommandsFor("script.callFunction").Count);
@@ -137,7 +137,7 @@ public class ElementLocatorTests
     [InlineData(ElementState.Detached, 1, null, "an element still matched")]
     public async Task WaitThatTimesOutReportsWhatItLastSaw(ElementState state, int matches, bool? visible, string observed)
     {
-        FakeTimeProvider time = new();
+        VirtualClock time = new();
         (BiDiDriver driver, FakeSession session, BrowserGroup group) = await ConnectAsync(time);
         await using BiDiDriver ownedDriver = driver;
         await using BrowserGroup ownedGroup = group;
@@ -149,7 +149,7 @@ public class ElementLocatorTests
         }
 
         Task wait = page.Locate(new CssLocator("#target")).WaitForAsync(state, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, wait));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(wait));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"#target\" to be {state.ToString().ToLowerInvariant()}; {observed}.", exception.Message);
     }
@@ -157,7 +157,7 @@ public class ElementLocatorTests
     [Fact]
     public async Task ElementRemovedWhileCheckedIsLookedUpAgain()
     {
-        PollingClock time = new();
+        VirtualClock time = new();
         (BiDiDriver driver, FakeSession session, BrowserGroup group) = await ConnectAsync(time);
         await using BiDiDriver ownedDriver = driver;
         await using BrowserGroup ownedGroup = group;
@@ -165,9 +165,8 @@ public class ElementLocatorTests
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(1));
         session.RemoteEnd.FailWith("script.callFunction", "no such node", "The node was removed");
 
-        time.ForgetTimers();
         Task wait = page.Locate(new CssLocator("#flaky")).WaitForAsync(timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveBetweenPollsAsync(wait, PollInterval));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(wait));
 
         Assert.EndsWith("the element was removed while it was checked.", exception.Message);
         Assert.True(session.RemoteEnd.CommandsFor("browsingContext.locateNodes").Count > 1);
@@ -220,7 +219,7 @@ public class ElementLocatorTests
     [Fact]
     public async Task CancelledWaitStops()
     {
-        FakeTimeProvider time = new();
+        VirtualClock time = new();
         (BiDiDriver driver, FakeSession session, BrowserGroup group) = await ConnectAsync(time);
         await using BiDiDriver ownedDriver = driver;
         await using BrowserGroup ownedGroup = group;
@@ -334,7 +333,7 @@ public class ElementLocatorTests
 
     private static async Task<ConnectedGroup> ConnectAsync(TimeProvider? time = null)
     {
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time as VirtualClock);
         DramaturgeOptions options = new() { PollInterval = PollInterval, TimeProvider = time ?? TimeProvider.System };
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, options, TestContext.Current.CancellationToken);
         return new ConnectedGroup(driver, session, group);
@@ -345,18 +344,6 @@ public class ElementLocatorTests
     {
         int[] calls = [0];
         session.RemoteEnd.AnswerWith(method, _ => results[Math.Min(Interlocked.Increment(ref calls[0]), results.Length) - 1].DeepClone());
-    }
-
-    // Moves fake time on by one poll interval at a time until the operation completes.
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 
     private static JsonObject Parameters(FakeSession session, string method)
@@ -370,36 +357,4 @@ public class ElementLocatorTests
     }
 
     private sealed record ConnectedGroup(BiDiDriver Driver, FakeSession Session, BrowserGroup Group);
-
-    // A fake clock that moves only when the code under test starts a timer, which in a poll is only its wait between
-    // attempts, so how many attempts fit in a budget does not depend on how fast the machine runs them.
-    private sealed class PollingClock : FakeTimeProvider
-    {
-        private readonly SemaphoreSlim timersStarted = new(0);
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
-            this.timersStarted.Release();
-            return timer;
-        }
-
-        public void ForgetTimers()
-        {
-            while (this.timersStarted.Wait(0))
-            {
-            }
-        }
-
-        public async Task DriveBetweenPollsAsync(Task operation, TimeSpan pollInterval)
-        {
-            while (!operation.IsCompleted)
-            {
-                await Task.WhenAny(operation, this.timersStarted.WaitAsync(TestContext.Current.CancellationToken));
-                this.Advance(pollInterval);
-            }
-
-            await operation;
-        }
-    }
 }

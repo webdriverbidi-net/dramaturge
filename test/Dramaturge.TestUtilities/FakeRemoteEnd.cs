@@ -27,9 +27,20 @@ public sealed class FakeRemoteEnd : Connection
     private readonly ConcurrentDictionary<string, bool> unansweredMethods = new();
     private readonly ConcurrentDictionary<string, Task> heldMethods = new();
     private readonly ConcurrentDictionary<string, string> recorderChannels = new();
+    private readonly VirtualClock? clock;
     private TaskCompletionSource<bool> closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int isOpenFlag;
     private int identifierCount;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FakeRemoteEnd"/> class.
+    /// </summary>
+    /// <param name="clock">A clock to tell which commands it answers and which it leaves unanswered, or
+    /// <see langword="null"/> for none.</param>
+    public FakeRemoteEnd(VirtualClock? clock = null)
+    {
+        this.clock = clock;
+    }
 
     /// <inheritdoc/>
     public override ConnectionKind ConnectionKind => ConnectionKind.WebSocket;
@@ -45,13 +56,23 @@ public sealed class FakeRemoteEnd : Connection
     /// <summary>
     /// Creates a driver connected to a new fake remote end.
     /// </summary>
+    /// <param name="clock">The clock the driver's commands time out on, or <see langword="null"/> for the real one.</param>
     /// <returns>The started driver and its remote end.</returns>
-    public static async Task<ConnectedDriver> ConnectAsync()
+    public static async Task<ConnectedDriver> ConnectAsync(VirtualClock? clock = null)
     {
-        FakeRemoteEnd remoteEnd = new();
-        BiDiDriver driver = new(TimeSpan.FromSeconds(10), new Transport(remoteEnd));
+        FakeRemoteEnd remoteEnd = new(clock);
+        BiDiDriver driver = new(TimeSpan.FromSeconds(10), remoteEnd.CreateTransport());
         await driver.StartAsync("ws://fake.remote.end/session");
         return new ConnectedDriver(driver, remoteEnd);
+    }
+
+    /// <summary>
+    /// Creates a transport over this remote end, whose commands time out on its clock if it has one.
+    /// </summary>
+    /// <returns>The transport.</returns>
+    public Transport CreateTransport()
+    {
+        return this.clock is null ? new Transport(this) : new VirtualTimeTransport(this, this.clock);
     }
 
     /// <summary>
@@ -187,6 +208,7 @@ public sealed class FakeRemoteEnd : Connection
     /// <returns>The task object representing the asynchronous operation.</returns>
     public Task RaiseEventAsync(string method, JsonObject parameters)
     {
+        this.clock?.EventDelivered(method);
         return this.DeliverAsync(new JsonObject() { ["type"] = "event", ["method"] = method, ["params"] = parameters });
     }
 
@@ -211,9 +233,12 @@ public sealed class FakeRemoteEnd : Connection
     {
         JsonObject command = JsonNode.Parse(Encoding.UTF8.GetString(messageBuffer.Span))!.AsObject();
         this.sentCommands.Enqueue(command);
+        long commandId = (long)command["id"]!;
+        this.clock?.CommandSent(commandId);
         string method = (string)command["method"]!;
         if (this.unansweredMethods.ContainsKey(method))
         {
+            this.clock?.CommandParked(commandId);
             return Task.CompletedTask;
         }
 
@@ -247,9 +272,20 @@ public sealed class FakeRemoteEnd : Connection
 
         // Answered asynchronously, as a remote end would, rather than within the send.
         Task release = this.heldMethods.TryGetValue(method, out Task? held) ? held : Task.CompletedTask;
+        bool parked = !release.IsCompleted;
+        if (parked)
+        {
+            this.clock?.CommandParked(commandId);
+        }
+
         _ = Task.Run(async () =>
         {
             await release;
+            if (parked)
+            {
+                this.clock?.CommandUnparked(commandId);
+            }
+
             foreach (JsonObject message in events)
             {
                 await this.DeliverAsync(message);
