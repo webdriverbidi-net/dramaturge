@@ -1,6 +1,6 @@
 # Actions
 
-Full guide: https://webdriverbidi-net.github.io/dramaturge/articles/actions.html
+Reference documentation: https://webdriverbidi-net.github.io/dramaturge/articles/actions.html
 
 | Action | Waits until the element is |
 | --- | --- |

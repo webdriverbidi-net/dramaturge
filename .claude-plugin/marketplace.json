@@ -11,7 +11,7 @@
     {
       "name": "dramaturge",
       "source": "./skills",
-      "description": "Skills that teach coding agents to write reliable C# browser automation and tests with Dramaturge (launching browsers, user-facing locators, auto-waiting actions, retrying Expect assertions, and routes) and to drive a live browser from the shell with the dramaturge tool's sessions, exporting what was done as a test.",
+      "description": "Skills that guide coding agents in writing reliable C# browser automation and tests with Dramaturge (launching browsers, user-facing locators, auto-waiting actions, retrying Expect assertions, and routes) and in driving a live browser from the shell with the dramaturge tool's sessions, exporting what was done as a test.",
       "category": "development",
       "tags": ["dotnet", "csharp", "browser-automation", "testing", "webdriver-bidi"]
     }

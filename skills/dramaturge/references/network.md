@@ -1,6 +1,6 @@
 # Network
 
-Full guides: https://webdriverbidi-net.github.io/dramaturge/articles/network.html and https://webdriverbidi-net.github.io/dramaturge/articles/network-capture.html
+Reference documentation: https://webdriverbidi-net.github.io/dramaturge/articles/network.html and https://webdriverbidi-net.github.io/dramaturge/articles/network-capture.html
 
 - `page.RouteAsync(url | Regex | Func<RequestData, bool>, handler, filter)` stops the page's (and its frames') requests and hands each to the handler, which calls one of:
   - `FulfillAsync(status, body, headers)`: answer without sending.
