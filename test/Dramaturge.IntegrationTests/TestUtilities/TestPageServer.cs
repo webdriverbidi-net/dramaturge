@@ -5,6 +5,7 @@
 
 namespace Dramaturge.TestUtilities;
 
+using System.Collections.Concurrent;
 using PinchHitter;
 
 /// <summary>
@@ -16,6 +17,9 @@ public sealed class TestPageServer : IAsyncDisposable
     private static readonly byte[] GatedImage = Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
 
     private readonly Server server = new();
+
+    // Written as the server stops, since its events can come when no test is there to write to.
+    private readonly ConcurrentQueue<string> notes = new();
     private readonly TaskCompletionSource<bool> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private TestPageServer()
@@ -28,6 +32,10 @@ public sealed class TestPageServer : IAsyncDisposable
         }
 
         this.server.RegisterHandler("/gated.gif", new GatedHandler(this.gate.Task));
+
+        this.server.OnClientConnected.AddObserver(e => this.Note(e.ConnectionId, "connected"));
+        this.server.OnDataReceived.AddObserver(e => this.Note(e.ConnectionId, $"received {FirstLine(e.Data)}"));
+        this.server.OnDataSent.AddObserver(e => this.Note(e.ConnectionId, $"sent {FirstLine(e.Data)}"));
     }
 
     /// <summary>
@@ -62,7 +70,12 @@ public sealed class TestPageServer : IAsyncDisposable
     {
         this.ReleaseGatedResource();
         await this.server.StopAsync();
+        TestDiagnostics.Write([.. this.notes]);
     }
+
+    private static string FirstLine(string data) => data.Split('\r', 2)[0];
+
+    private void Note(string connectionId, string message) => this.notes.Enqueue(TestDiagnostics.Note($"Server connection {connectionId} {message}"));
 
     private sealed class GatedHandler(Task released) : HttpRequestHandler([])
     {

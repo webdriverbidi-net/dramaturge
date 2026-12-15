@@ -27,11 +27,14 @@ public static class TestBrowsers
     /// <param name="options">The group's options, or <see langword="null"/> for the defaults.</param>
     /// <param name="configure">Further configuration of the launcher, such as session capabilities, or <see langword="null"/> for none.</param>
     /// <returns>The launched group.</returns>
-    public static Task<BrowserGroup> LaunchAsync(BrowserKind browser, DramaturgeOptions? options = null, Action<BrowserLauncherBuilder>? configure = null)
+    public static async Task<BrowserGroup> LaunchAsync(BrowserKind browser, DramaturgeOptions? options = null, Action<BrowserLauncherBuilder>? configure = null)
     {
         BrowserLauncherBuilder builder = Locate(BrowserLauncher.Configure(browser), browser);
         configure?.Invoke(builder);
-        return BrowserGroup.LaunchAsync(builder, options, TestContext.Current.CancellationToken);
+        TestDiagnostics.Write(TestDiagnostics.Note($"{browser} launching"));
+        BrowserGroup group = await BrowserGroup.LaunchAsync(builder, options, TestContext.Current.CancellationToken);
+        TestDiagnostics.Write(TestDiagnostics.Note($"{browser} launched"));
+        return group;
     }
 
     /// <summary>
