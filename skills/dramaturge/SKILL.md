@@ -7,7 +7,7 @@ description: "Writing C# browser automation or browser tests with Dramaturge (th
 
 Dramaturge is browser automation for .NET over the W3C WebDriver BiDi protocol, built on WebDriverBiDi.NET. It launches the browser, finds elements, acts on them as a user would, and checks the page, **waiting at each step** until the page is ready.
 
-- The documentation's index for language models is https://webdriverbidi-net.github.io/dramaturge/llms.txt, with every article and its code in llms-full.txt beside it. Consult them for anything this skill does not cover.
+- The library's reference documentation is at https://webdriverbidi-net.github.io/dramaturge/.
 - Packages: `Dramaturge` (with `Dramaturge.Browsers`, which downloads and launches browsers), and for tests `Dramaturge.Xunit`, `Dramaturge.NUnit`, `Dramaturge.MSTest`, or `Dramaturge.TUnit`. It is at 0.0.x; any release may change its API.
 - For raw protocol access, `BrowserGroup.Driver` is the underlying WebDriverBiDi.NET `BiDiDriver`.
 - To drive a live browser from the shell instead of writing code, and export what was done as a test, use the `dramaturge-session` skill.
@@ -108,7 +108,7 @@ DownloadOutcome outcome = await download.WaitForEndAsync();
 - Dialogs: the browser dismisses them unless the user prompt handler is `Ignore` (`BrowserOptions.UnhandledPromptBehavior`, or on Firefox the session capability); then answer them in `page.OnDialog`, without awaiting the action that opened them.
 - `RunAndWaitForPopupAsync(() => link.ClickAsync())` returns the page an action opens; `OnPopup`, `OnConsoleMessage`, `OnPageError`, `OnDownload`; `EvaluateAsync<T>` runs JavaScript in the page; frames come from `locator.ContentFrameAsync()`.
 - Video: `await using VideoRecording video = await page.RecordVideoAsync("run.webm", new VideoRecordingOptions { Width = 1280, Height = 720 })`; disposing or `StopAsync()` ends it and delivers the file. A remote browser keeps the file on its own machine, and `StopAsync()` returns that path.
-- Traces: `await using TraceRecording trace = await browser.RecordTraceAsync("trace.zip", new TraceRecordingOptions { Snapshots = true, Screenshots = true, Sources = true })` records every page of the browser (actions with logs and callers, DOM snapshots, filmstrip, console, network); open the zip at https://trace.playwright.dev or with `npx playwright show-trace` (Playwright 1.63 or later). One trace per browser at a time.
+- Traces: `await using TraceRecording trace = await browser.RecordTraceAsync("trace.zip", new TraceRecordingOptions { Snapshots = true, Screenshots = true, Sources = true })` records every page of the browser (actions with logs and callers, DOM snapshots, filmstrip, console, network); the zip opens in Playwright's Trace Viewer (1.63 or later). One trace per browser at a time.
 - Code generation: `dramaturge codegen https://example.com/ --target xunit -o RecordedTests.cs` (Dramaturge.Tool) opens a browser with a window and writes what the user does as C#, with a toolbar to pick locators and add assertions; `browser.RecordCodeAsync()` is the API under it. Treat the output as a draft: rename the test, replace typed values (record with `--mask-passwords` to have password fields read `DRAMATURGE_PASSWORD` instead) and file names, check any `Nth` or CSS locator, and check that each `RunAndWaitForNavigationAsync` wraps an action that navigates.
 
 ## Accessibility Snapshots

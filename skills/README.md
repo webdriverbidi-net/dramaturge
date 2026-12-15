@@ -29,7 +29,7 @@ dotnet tool install --global Dramaturge.Tool
 
 The plugin is Markdown only. It has no hooks, scripts, or MCP servers, and it collects no data. When you ask for something that needs them, Claude may:
 
-- add the Dramaturge packages to your project, or install the command-line tool, from [nuget.org](https://www.nuget.org/packages/Dramaturge);
+- add the Dramaturge packages to your project from [nuget.org](https://www.nuget.org/packages/Dramaturge);
 - run the `dramaturge` tool or your tests, which download Chrome for Testing from Google or Firefox from Mozilla the first time a browser is needed, and keep it in a cache on your machine;
 - open the pages you name in that browser, which loads whatever those pages load;
 - read Dramaturge's [documentation](https://webdriverbidi-net.github.io/dramaturge/).
