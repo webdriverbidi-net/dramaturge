@@ -15,15 +15,15 @@
     ['assertValue', 'Assert value'],
     ['assertSnapshot', 'Assert snapshot'],
   ];
-  // The bar's columns are the grip, the six buttons, and the collapse button.
+  // The bar's columns are the grip, the six buttons, each as wide as the widest caption, and the collapse button.
   const style = `
     :host { all: initial; position: fixed; z-index: 2147483647; }
     .bar, form, .pill { gap: 4px; padding: 4px; background: #f8f9fa; border: 1px solid #9aa0a6; border-radius: 6px; font: 12px system-ui, sans-serif; }
     .bar, form { display: grid; }
-    .bar { width: 650px; box-sizing: border-box; grid-template-columns: 16px repeat(6, 1fr) 24px; }
+    .bar { width: max-content; grid-template-columns: 16px repeat(6, 1fr) 24px; }
     .grip { cursor: grab; display: flex; align-items: center; justify-content: center; color: #5f6368; user-select: none; touch-action: none; }
     form { grid-template-columns: 1fr auto auto; margin-top: 4px; }
-    button { font: inherit; height: 24px; padding: 0 4px; border: 1px solid #9aa0a6; border-radius: 4px; background: #fff; cursor: pointer; }
+    button { font: inherit; height: 24px; padding: 0 4px; border: 1px solid #9aa0a6; border-radius: 4px; background: #fff; white-space: nowrap; cursor: pointer; }
     button[aria-pressed=true] { background: #1a73e8; border-color: #1a73e8; color: #fff; }
     .pill { display: block; height: auto; cursor: grab; touch-action: none; }
     .pill::before { content: '\\25CF'; color: #d93025; margin-right: 4px; }
@@ -76,7 +76,7 @@
     // Kept wholly within the viewport, as its size or the window's changes.
     const place = () => {
       const { width, height } = host.getBoundingClientRect();
-      x = Math.max(0, Math.min(x ?? (innerWidth - width) / 2, innerWidth - width));
+      x = Math.max(0, Math.min(x ?? Math.round((innerWidth - width) / 2), innerWidth - width));
       y = Math.max(0, Math.min(y, innerHeight - height));
       host.style.left = `${x}px`;
       host.style.top = `${y}px`;

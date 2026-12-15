@@ -16,6 +16,8 @@ using static Dramaturge.Assertions;
 
 public class CodeRecordingIntegrationTests
 {
+    private static readonly string[] ToolbarButtons = ["Record", "Pick locator", "Assert visible", "Assert text", "Assert value", "Assert snapshot"];
+
     [Theory]
     [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
     public async Task UsersActionsAreRecordedAsStatements(BrowserKind browserKind)
@@ -494,6 +496,26 @@ public class CodeRecordingIntegrationTests
         Assert.Equal(moved, expanded);
     }
 
+    // The toolbar's shadow root is closed, so its width is compared with that of its longest caption in the same font.
+    [Theory]
+    [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
+    public async Task ToolbarIsWideEnoughForItsLongestCaption(BrowserKind browserKind)
+    {
+        await using TestPageServer server = await TestPageServer.StartAsync();
+        await using BrowserGroup group = await TestBrowsers.LaunchAsync(browserKind);
+        await using CodeRecording recording = await group.DefaultBrowser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await page.NavigateAsync(server.UrlFor("recording.html"), cancellationToken: TestContext.Current.CancellationToken);
+        await page.WaitForFunctionAsync("() => document.querySelector('dramaturge-toolbar') !== null", cancellationToken: TestContext.Current.CancellationToken);
+
+        ToolbarBox toolbar = await GetToolbarBoxAsync(page);
+        double caption = await page.EvaluateAsync<double>("() => { const span = document.createElement('span'); span.style = 'all: initial; position: fixed; white-space: nowrap; font: 12px system-ui, sans-serif'; span.textContent = 'Assert snapshot'; document.body.appendChild(span); const { width } = span.getBoundingClientRect(); span.remove(); return width; }", cancellationToken: TestContext.Current.CancellationToken);
+
+        // Each button has 5px of border and padding on either side of its caption. Browsers round to about 1/60px.
+        double button = GetToolbarButtonWidth(toolbar);
+        Assert.True(button >= caption + 10 - 0.1, $"Each button is {button}px wide, but the longest caption needs {caption + 10}px.");
+    }
+
     [Theory]
     [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
     public async Task RecordingWithoutTheToolbarStillRecords(BrowserKind browserKind)
@@ -574,12 +596,13 @@ public class CodeRecordingIntegrationTests
 
     // The toolbar's bar has a 1px border and 4px padding, around a 16px grip, its six buttons in this order, and a
     // 24px collapse button, 4px apart.
+    private static double GetToolbarButtonWidth(ToolbarBox box) => (box.Width - 10 - 16 - 24 - (7 * 4)) / ToolbarButtons.Length;
+
     private static async Task ClickToolbarAsync(Page page, string button)
     {
-        string[] buttons = ["Record", "Pick locator", "Assert visible", "Assert text", "Assert value", "Assert snapshot"];
         ToolbarBox box = await GetToolbarBoxAsync(page);
-        double width = (box.Width - 10 - 16 - 24 - (7 * 4)) / buttons.Length;
-        double left = box.Left + 5 + 16 + 4 + (Array.IndexOf(buttons, button) * (width + 4));
+        double width = GetToolbarButtonWidth(box);
+        double left = box.Left + 5 + 16 + 4 + (Array.IndexOf(ToolbarButtons, button) * (width + 4));
         await page.Mouse.ClickAsync(left + (width / 2), box.Top + (box.Height / 2), cancellationToken: TestContext.Current.CancellationToken);
     }
 
