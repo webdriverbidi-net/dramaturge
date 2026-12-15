@@ -65,7 +65,7 @@ What an action causes is recorded with it:
 | Starts a download | `Download download = await page.RunAndWaitForDownloadAsync(() => …);` |
 | Opens a dialog | A comment above it naming the dialog and its message; the code does not answer the dialog, so the browser handles it as it did while recording, by default dismissing it (see [Dialogs](pages-and-frames.md#dialogs)); a recording with `CodeRecordingOptions.AcceptDialogs` writes code that sets its browser to accept them |
 
-An action in a frame first declares the frame from its element, once, as `Frame frame = await page.GetByTitle("Payment").ContentFrameAsync();`, and frames within it from that. Hovering, dragging, scrolling, and the mouse's back and forward buttons are not recorded.
+An action in a frame first declares the frame from its element, once, as `Frame frame = await page.GetByTitle("Payment").ContentFrameAsync();`, and frames within it from that. When the action replaces the page before the frame's element can be looked up, the element gets the first locator of [the list](#how-locators-are-chosen), unconfirmed. Hovering, dragging, scrolling, and the mouse's back and forward buttons are not recorded.
 
 <!-- inline-csharp: an example of generated code, shown as the tool writes it -->
 ```csharp

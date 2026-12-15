@@ -182,6 +182,34 @@ public class CodeRecordingIntegrationTests
 
     [Theory]
     [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
+    public async Task ActionInAFrameThatNavigatesThePageIsRecorded(BrowserKind browserKind)
+    {
+        await using TestPageServer server = await TestPageServer.StartAsync();
+        await using BrowserGroup group = await TestBrowsers.LaunchAsync(browserKind);
+        Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await page.NavigateAsync(server.UrlFor("recording-effects.html"), cancellationToken: TestContext.Current.CancellationToken);
+        await page.EvaluateAsync<object?>("() => { const search = document.createElement('input'); search.setAttribute('aria-label', 'Search'); document.body.prepend(search); }", cancellationToken: TestContext.Current.CancellationToken);
+        Frame child = await page.Locate(new CssLocator("#frame")).ContentFrameAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await child.EvaluateAsync<object?>("() => { document.querySelector('#inner').addEventListener('click', () => { top.location.href = 'recording.html'; }); }", cancellationToken: TestContext.Current.CancellationToken);
+        CodeRecording recording = await group.DefaultBrowser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
+        List<string> statements = [];
+        recording.OnStatement.AddObserver(e => statements.Add(e.Statement));
+
+        await page.GetByLabel("Search").FillAsync("a", cancellationToken: TestContext.Current.CancellationToken);
+        await page.RunAndWaitForNavigationAsync(() => child.Locate(new CssLocator("#inner")).ClickAsync(cancellationToken: TestContext.Current.CancellationToken), cancellationToken: TestContext.Current.CancellationToken);
+        await recording.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                "await page.GetByRole(\"textbox\", \"Search\").FillAsync(\"a\");",
+                "Frame frame = await page.GetByTitle(\"Child\").ContentFrameAsync();",
+                "await page.RunAndWaitForNavigationAsync(() => frame.GetByRole(\"button\", \"Inner\").ClickAsync());",
+            ],
+            statements);
+    }
+
+    [Theory]
+    [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
     public async Task PopupIsTheResultOfTheActionThatOpenedIt(BrowserKind browserKind)
     {
         await using TestPageServer server = await TestPageServer.StartAsync();

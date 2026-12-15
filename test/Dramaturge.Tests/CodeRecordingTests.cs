@@ -332,18 +332,18 @@ public class CodeRecordingTests
         Page otherPage = await other.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         CodeRecording recording = await page.Browser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await session.RemoteEnd.WaitForCommandAsync("script.callFunction", 2);
         Page popup = await page.Browser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await RaiseDomContentLoadedAsync(session, otherPage.Id);
         await RaiseDomContentLoadedAsync(session, "unknown-context");
         await RaiseDomContentLoadedAsync(session, popup.Id);
-        await session.RemoteEnd.WaitForCommandAsync("script.callFunction", 3);
+        await WaitUntilAsync(() => RecorderCalls(session, "start(").Count == 3);
         await recording.StopAsync(TestContext.Current.CancellationToken);
 
         JsonObject subscription = session.RemoteEnd.CommandsFor("session.subscribe").Last()["params"]!.AsObject();
         Assert.Equal(["script.message"], subscription["events"]!.AsArray().Select(name => (string?)name));
         Assert.Equal([page.Browser.Id], subscription["userContexts"]!.AsArray().Select(id => (string?)id));
-        List<JsonObject> calls = [.. session.RemoteEnd.CommandsFor("script.callFunction").Select(call => call["params"]!.AsObject())];
+        Assert.All(RecorderCalls(session, "describeFrames"), call => Assert.Equal(page.Id, (string?)call["target"]!["context"]));
+        List<JsonObject> calls = [.. session.RemoteEnd.CommandsFor("script.callFunction").Select(call => call["params"]!.AsObject()).Where(call => !((string)call["functionDeclaration"]!).Contains("recorder.describeFrames"))];
         string?[] contexts = [.. calls.Select(call => (string?)call["target"]!["context"])];
         Assert.Equal(9, calls.Count);
         Assert.Equal([page.Id, frame.Id], contexts[..2].Order());
@@ -437,13 +437,14 @@ public class CodeRecordingTests
     [Fact]
     public async Task HiddenExpectationNotMetDiscardsItsDescription()
     {
-        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync(time: time);
         await using BiDiDriver ownedDriver = driver;
         CodeRecording recording = await page.Browser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("spinner-1"));
         AnswerRecorder(session, prepared: Number(7), visible: true);
 
-        await Assert.ThrowsAsync<ExpectationFailedException>(() => Expect(page.Locate(new CssLocator("#spinner"))).ToBeHiddenAsync(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ExpectationFailedException>(() => time.DriveAsync(Expect(page.Locate(new CssLocator("#spinner"))).ToBeHiddenAsync(cancellationToken: TestContext.Current.CancellationToken)));
         await recording.StopAsync(TestContext.Current.CancellationToken);
 
         Assert.Single(RecorderCalls(session, "prepareAssertion"));
@@ -783,10 +784,10 @@ public class CodeRecordingTests
 
     private static JsonObject Number(int value) => new() { ["type"] = "number", ["value"] = value };
 
-    private static async Task<OpenedPage> OpenPageAsync(string testIdAttribute = "data-testid")
+    private static async Task<OpenedPage> OpenPageAsync(string testIdAttribute = "data-testid", VirtualClock? time = null)
     {
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
-        BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { NavigationTimeout = TimeSpan.FromSeconds(5), TestIdAttribute = testIdAttribute }, TestContext.Current.CancellationToken);
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
+        BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { NavigationTimeout = TimeSpan.FromSeconds(5), TestIdAttribute = testIdAttribute, TimeProvider = time ?? TimeProvider.System }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(new JsonObject() { ["type"] = "undefined" }));
         return new OpenedPage(driver, session, page);

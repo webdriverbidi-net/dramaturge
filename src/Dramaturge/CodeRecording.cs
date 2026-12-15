@@ -6,6 +6,7 @@
 namespace Dramaturge;
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
@@ -33,6 +34,7 @@ public sealed class CodeRecording : IAsyncDisposable
     private readonly HashSet<string> namespaces = [];
     private readonly Dictionary<Page, string> pageVariables = [];
     private readonly Dictionary<Frame, string> frameVariables = [];
+    private readonly ConditionalWeakTable<Frame, FrameElement> frameElements = new();
     private readonly HashSet<Page> actedPages = [];
     private readonly Dictionary<Page, StartedNavigation> navigations = [];
     private readonly Dictionary<Page, Dictionary<string, int?>> reportedNavigations = [];
@@ -222,7 +224,10 @@ public sealed class CodeRecording : IAsyncDisposable
             throw;
         }
 
-        await Task.WhenAll(browser.Pages.SelectMany(page => page.Frames).Select(frame => recording.Install(frame.Id))).ConfigureAwait(false);
+        // Described once for each parent, rather than as recording starts in each of its frames.
+        Frame[] frames = [.. browser.Pages.SelectMany(page => page.Frames)];
+        await Task.WhenAll(frames.Select(frame => frame.ParentFrame).OfType<Frame>().Distinct().Select(parent => recording.DescribeFrameElementsAsync(parent, CancellationToken.None))).ConfigureAwait(false);
+        await Task.WhenAll(frames.Select(recording.Install)).ConfigureAwait(false);
         return recording;
     }
 
@@ -371,26 +376,27 @@ public sealed class CodeRecording : IAsyncDisposable
 
     private void OnDocumentLoaded(string contextId)
     {
-        if (this.browser.Group.FindFrame(contextId)?.Page.Browser == this.browser)
+        if (this.browser.Group.FindFrame(contextId) is Frame frame && frame.Page.Browser == this.browser)
         {
-            this.InstallUnlessStopped(contextId);
+            this.InstallUnlessStopped(frame);
         }
     }
 
     [ExcludeFromCodeCoverage] // Only a document loaded as the recording stops finds it stopped.
-    private void InstallUnlessStopped(string contextId)
+    private void InstallUnlessStopped(Frame frame)
     {
         lock (this.lockObject)
         {
             if (!this.isStopped)
             {
-                this.documentCalls.Add(this.Install(contextId));
+                this.documentCalls.Add(this.Install(frame));
             }
         }
     }
 
     // Starts recording in a document, once its scripts are installed; a document that closes first is not recorded.
-    private Task Install(string contextId)
+    // A frame's element is described first, so that it is known for every action the frame's document reports.
+    private Task Install(Frame frame)
     {
         ChannelValue channel = new(new ChannelProperties(this.channelId) { SerializationOptions = new SerializationOptions() { MaxDomDepth = 0 }, Ownership = ResultOwnership.None });
         string current;
@@ -402,11 +408,15 @@ public sealed class CodeRecording : IAsyncDisposable
         }
 
         Task installed = this.RunStepAsync(
-            $"Starting the code recording in browsing context {contextId}",
-            () => this.browser.Group.ScriptHost.CallRecorderAsync(contextId, "(recorder, send, testIdAttribute, mode, showToolbar, layout) => { recorder.dramaturgeSend = send; return recorder.start(send, testIdAttribute, mode, showToolbar, layout); }", [channel, LocalValue.String(this.browser.Group.Options.TestIdAttribute), LocalValue.String(current), LocalValue.Boolean(this.showToolbar), layout is null ? LocalValue.Null : LocalValue.String(layout)], this.CreateBudget(CancellationToken.None)));
+            $"Starting the code recording in browsing context {frame.Id}",
+            async () =>
+            {
+                await this.DescribeFrameAsync(frame).ConfigureAwait(false);
+                await this.browser.Group.ScriptHost.CallRecorderAsync(frame.Id, "(recorder, send, testIdAttribute, mode, showToolbar, layout) => { recorder.dramaturgeSend = send; return recorder.start(send, testIdAttribute, mode, showToolbar, layout); }", [channel, LocalValue.String(this.browser.Group.Options.TestIdAttribute), LocalValue.String(current), LocalValue.Boolean(this.showToolbar), layout is null ? LocalValue.Null : LocalValue.String(layout)], this.CreateBudget(CancellationToken.None)).ConfigureAwait(false);
+            });
         lock (this.lockObject)
         {
-            this.installs[contextId] = installed;
+            this.installs[frame.Id] = installed;
         }
 
         return installed;
@@ -536,6 +546,8 @@ public sealed class CodeRecording : IAsyncDisposable
 
         if (await this.DescribeFramesAsync(frame, lookups).ConfigureAwait(false) is not List<FrameStep> frames)
         {
+            // What the action causes is not the effect of the one before it.
+            await this.ChangeAsync(unrecorded => unrecorded.AddRange(this.TakePending())).ConfigureAwait(false);
             return;
         }
 
@@ -870,35 +882,65 @@ public sealed class CodeRecording : IAsyncDisposable
         return frames;
     }
 
-    // The locator, in its parent, of a frame's element, or null when it cannot be found.
+    // The locator, in its parent, of a frame's element, or null when it cannot be found. The element is described
+    // again, in case it has changed; one that has gone, as when the action navigated the page, is as last described.
     private async Task<string?> FindFrameElementAsync(Frame parent, Frame child, CancellationToken lookups)
     {
-        TimeBudget budget = this.CreateBudget(lookups);
-        RemoteValueList? values;
+        await this.DescribeFrameElementsAsync(parent, lookups).ConfigureAwait(false);
+        return this.GetFrameElement(child) is FrameElement element
+            ? (await LocatorGenerator.GenerateAsync(parent, element.Target, element.Ancestors, element.Elements, this.CreateBudget(lookups)).ConfigureAwait(false)).Code
+            : null;
+    }
+
+    // Describes the elements of a frame and of those it is within, but for any already described.
+    private async Task DescribeFrameAsync(Frame frame)
+    {
+        for (Frame current = frame; current.ParentFrame is Frame parent; current = parent)
+        {
+            if (this.GetFrameElement(current) is null)
+            {
+                await this.DescribeFrameElementsAsync(parent, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private FrameElement? GetFrameElement(Frame frame)
+    {
+        lock (this.lockObject)
+        {
+            return this.frameElements.TryGetValue(frame, out FrameElement? element) ? element : null;
+        }
+    }
+
+    // Keeps the latest description of each frame's element in a document.
+    private async Task DescribeFrameElementsAsync(Frame parent, CancellationToken cancellationToken)
+    {
+        RemoteValueList entries;
         try
         {
-            RemoteValue described = await this.browser.Group.ScriptHost.CallRecorderAsync(parent.Id, "(recorder, testIdAttribute) => recorder.describeFrames(testIdAttribute)", [LocalValue.String(this.browser.Group.Options.TestIdAttribute)], budget).ConfigureAwait(false);
-            values = described.As<CollectionRemoteValue>().Value!.Select(entry => entry.As<CollectionRemoteValue>().Value!).FirstOrDefault(entry => entry[0].As<WindowProxyRemoteValue>().Value.BrowsingContextId == child.Id);
+            RemoteValue described = await this.browser.Group.ScriptHost.CallRecorderAsync(parent.Id, "(recorder, testIdAttribute) => recorder.describeFrames(testIdAttribute)", [LocalValue.String(this.browser.Group.Options.TestIdAttribute)], this.CreateBudget(cancellationToken)).ConfigureAwait(false);
+            entries = described.As<CollectionRemoteValue>().Value!;
         }
         catch (Exception)
         {
-            // A parent that cannot describe its frames, as one that has closed, finds none.
-            return null;
+            // A parent that cannot describe its frames, as one that has closed, leaves what is known of them.
+            return;
         }
 
-        if (values is null)
+        foreach (RemoteValueList values in entries.Select(entry => entry.As<CollectionRemoteValue>().Value!))
         {
-            return null;
+            if (this.browser.Group.FindFrame(values[0].As<WindowProxyRemoteValue>().Value.BrowsingContextId) is Frame child)
+            {
+                using JsonDocument document = JsonDocument.Parse(values[1].As<StringRemoteValue>().Value);
+                JsonElement description = document.RootElement.Clone();
+                FrameElement element = new(description.GetProperty("target"), [.. description.GetProperty("ancestors").EnumerateArray()], [.. values.Skip(2).Select(node => node.As<NodeRemoteValue>())]);
+                lock (this.lockObject)
+                {
+                    this.frameElements.Remove(child);
+                    this.frameElements.Add(child, element);
+                }
+            }
         }
-
-        JsonElement description;
-        using (JsonDocument document = JsonDocument.Parse(values[1].As<StringRemoteValue>().Value))
-        {
-            description = document.RootElement.Clone();
-        }
-
-        NodeRemoteValue[] elements = [.. values.Skip(2).Select(element => element.As<NodeRemoteValue>())];
-        return (await LocatorGenerator.GenerateAsync(parent, description.GetProperty("target"), [.. description.GetProperty("ancestors").EnumerateArray()], elements, budget).ConfigureAwait(false)).Code;
     }
 
     // Declares the frames without variables, top down, each after settling the pending statement, and gives the
@@ -1066,6 +1108,9 @@ public sealed class CodeRecording : IAsyncDisposable
     private sealed record RememberedLocator(Frame Frame, string? ElementId, GeneratedLocator Generated);
 
     private sealed record FrameStep(Frame Frame, string Code);
+
+    // A frame's element, as its parent's document described it: its facts, its nameable ancestors', and the nodes.
+    private sealed record FrameElement(JsonElement Target, IReadOnlyList<JsonElement> Ancestors, IReadOnlyList<NodeRemoteValue> Elements);
 
     // The action pending when a navigation started, by its number, or null for none, and whether the library
     // started it.

@@ -244,6 +244,7 @@ public class CodeRecordingEffectsTests
         await using BiDiDriver ownedDriver = driver;
         FakeContext frame = await session.CreateFrameAsync(page.Id);
         await WaitUntilAsync(() => page.Frames.Count == 2);
+        AnswerFrames(session, new() { [page.Id] = [new FrameElement(frame.Id, "#frame")] });
         session.RemoteEnd.NeverAnswer("browsingContext.locateNodes");
         CodeRecording recording = await page.Browser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
         string channel = await GetChannelAsync(session);
@@ -272,7 +273,9 @@ public class CodeRecordingEffectsTests
 
         Assert.Equal(
             [
-                "await page.RunAndWaitForNavigationAsync(() => page.GetByTestId(\"save\").ClickAsync());",
+                "await page.GetByTestId(\"save\").ClickAsync();",
+                "Frame frame = await page.Locate(new CssLocator(\"#frame\")).ContentFrameAsync();",
+                "await page.RunAndWaitForNavigationAsync(() => frame.Locate(new CssLocator(\"#inner\")).ClickAsync());",
                 "await page.GetByRole(\"textbox\", \"Name\").FillAsync(\"Ada\");",
             ],
             Statements(code));
@@ -512,10 +515,6 @@ public class CodeRecordingEffectsTests
 
         await SendAsync(driver, session, channel, page.Id, Fill("#search", "a"));
         await SendAsync(driver, session, channel, inner.Id, Click("#go"));
-
-        // The navigation commits once the click's frames are described, which it would otherwise cancel.
-        await WaitUntilAsync(() => session.RemoteEnd.CommandsFor("script.callFunction").Count(command => ((string)command["params"]!["functionDeclaration"]!).Contains("describeFrames")) == 2);
-        await NetworkEvents.FlushAsync(driver);
         await StartAsync(driver, session, page.Id, "https://example.com/next", "navigation-next");
         await SendAsync(driver, session, channel, page.Id, Navigate("https://example.com/next"));
         await CommitAsync(driver, session, page.Id, "https://example.com/next", "navigation-next");
@@ -533,6 +532,71 @@ public class CodeRecordingEffectsTests
             ],
             Statements(code));
         Assert.Contains(messages, message => message.Contains($"An action in browsing context {hidden.Id} was not recorded: the element of frame {hidden.Id} was not found in its parent."));
+    }
+
+    // A frame's element was described as recording started in the frame, so an action whose navigation replaces the
+    // page before its frames are described again is still recorded.
+    [Fact]
+    public async Task FrameActionWhoseNavigationComesBeforeItsFramesAreDescribedIsRecorded()
+    {
+        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
+        await using BiDiDriver ownedDriver = driver;
+        CodeRecording recording = await page.Browser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
+        string channel = await GetChannelAsync(session);
+        FakeContext outer = await session.CreateFrameAsync(page.Id);
+        FakeContext inner = await session.CreateFrameAsync(outer.Id);
+        await WaitUntilAsync(() => page.Frames.Count == 3);
+        AnswerFrames(session, new()
+        {
+            [page.Id] = [new FrameElement(outer.Id, "#outer")],
+            [outer.Id] = [new FrameElement(inner.Id, "#inner")],
+        });
+        await RaiseAsync(driver, session.RemoteEnd.RaiseEventAsync("browsingContext.domContentLoaded", new JsonObject() { ["context"] = inner.Id, ["navigation"] = "navigation-inner", ["timestamp"] = 1790000000000, ["url"] = "https://example.com/inner" }));
+        await WaitUntilAsync(() => session.RemoteEnd.CommandsFor("script.callFunction").Any(command => (string?)command["params"]!["target"]!["context"] == inner.Id));
+
+        await SendAsync(driver, session, channel, page.Id, Fill("#search", "a"));
+        await WaitUntilAsync(() => recording.Code.Contains("FillAsync"));
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.RemoteEnd.HoldAnswers("script.callFunction", release.Task);
+        await SendAsync(driver, session, channel, inner.Id, Click("#go"));
+        await StartAsync(driver, session, page.Id, "https://example.com/next", "navigation-next");
+        await SendAsync(driver, session, channel, page.Id, Navigate("https://example.com/next"));
+        await CommitAsync(driver, session, page.Id, "https://example.com/next", "navigation-next");
+        release.SetResult();
+        string code = await recording.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                "await page.Locate(new CssLocator(\"#search\")).FillAsync(\"a\");",
+                "Frame frame = await page.GetByTitle(\"Payment\").ContentFrameAsync();",
+                "Frame frame1 = await frame.Locate(new CssLocator(\"#inner\")).ContentFrameAsync();",
+                "await page.RunAndWaitForNavigationAsync(() => frame1.Locate(new CssLocator(\"#go\")).ClickAsync());",
+            ],
+            Statements(code));
+    }
+
+    [Fact]
+    public async Task NavigationOfAnActionNotRecordedIsNotTheEffectOfTheOneBeforeIt()
+    {
+        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
+        await using BiDiDriver ownedDriver = driver;
+        FakeContext hidden = await session.CreateFrameAsync(page.Id);
+        await WaitUntilAsync(() => page.Frames.Count == 2);
+        CodeRecording recording = await page.Browser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
+        string channel = await GetChannelAsync(session);
+
+        await SendAsync(driver, session, channel, page.Id, Fill("#search", "a"));
+        await SendAsync(driver, session, channel, hidden.Id, Click("#hidden"));
+        await StartAsync(driver, session, page.Id, "https://example.com/next", "navigation-next");
+        await CommitAsync(driver, session, page.Id, "https://example.com/next", "navigation-next");
+        string code = await recording.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                "await page.Locate(new CssLocator(\"#search\")).FillAsync(\"a\");",
+                "await page.NavigateAsync(\"https://example.com/next\");",
+            ],
+            Statements(code));
     }
 
     [Fact]
