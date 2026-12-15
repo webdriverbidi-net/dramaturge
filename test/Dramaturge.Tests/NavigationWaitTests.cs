@@ -8,7 +8,6 @@ namespace Dramaturge;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 
@@ -19,7 +18,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task LoadStateFollowsTheEventsForANewDocument()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerReadyState(session, "loading");
 
@@ -44,7 +43,7 @@ public class NavigationWaitTests
     [InlineData("complete", ReadinessState.Complete)]
     public async Task AnUnreportedDocumentIsAskedForItsStateOnce(string readyState, ReadinessState awaited)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerReadyState(session, readyState);
 
@@ -58,7 +57,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task AnAnswerOlderThanAnEventIsDiscarded()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", _ => new FakeResponse(ReadyState("loading"), [new FakeEvent("browsingContext.load", NavigationEvent(page.Id))]));
 
@@ -68,7 +67,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task AFailedReadAfterAnEventIsIgnoredButOtherwisePropagates()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", _ => FakeResponse.Failure("unknown error", "Inspected target navigated or closed", new FakeEvent("browsingContext.load", NavigationEvent(page.Id))));
 
@@ -83,7 +82,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task UnansweredQuestionIsDroppedWhenAnEventTellsTheState()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.NeverAnswer("script.callFunction");
 
@@ -98,7 +97,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task ChangeThatLeavesTheStateUnknownAsksAgain()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.NeverAnswer("script.callFunction");
 
@@ -114,16 +113,16 @@ public class NavigationWaitTests
     [Fact]
     public async Task LoadStateThatNeverComesTimesOutSayingWhatWasSeen()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", _ => new FakeResponse(ReadyState("loading"), [new FakeEvent("browsingContext.historyUpdated", HistoryEvent(page.Id, PageUrl))]));
 
         Task unknown = page.WaitForLoadStateAsync(timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException neverReported = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, unknown));
+        WebDriverBiDiTimeoutException neverReported = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(unknown));
         AnswerReadyState(session, "loading");
         await page.NavigateAsync(PageUrl, cancellationToken: TestContext.Current.CancellationToken);
         Task loading = page.WaitForLoadStateAsync(timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException stillLoading = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, loading));
+        WebDriverBiDiTimeoutException stillLoading = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(loading));
 
         Assert.Equal("Timed out after 1 seconds waiting for the frame's document to be complete; it was unknown.", neverReported.Message);
         Assert.Equal("Timed out after 1 seconds waiting for the frame's document to be complete; it was loading.", stillLoading.Message);
@@ -132,7 +131,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task UrlWaitsReturnAtOnceForAMatchAndOtherwiseWaitForOne()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerReadyState(session, "complete");
 
@@ -150,11 +149,11 @@ public class NavigationWaitTests
     [Fact]
     public async Task UrlThatNeverMatchesTimesOutWithTheUrlSeen()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task<string> wait = page.MainFrame.WaitForUrlAsync("https://example.com/other", timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, wait));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(wait));
 
         Assert.Equal($"Timed out after 1 seconds waiting for the URL https://example.com/other; the frame's URL was {PageUrl}.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("script.callFunction"));
@@ -163,13 +162,13 @@ public class NavigationWaitTests
     [Fact]
     public async Task RunAndWaitForNavigationWaitsForTheNavigationTheActionCauses()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerReadyState(session, "complete");
 
         string url = await page.RunAndWaitForNavigationAsync(() => session.RaiseHistoryUpdatedAsync(page.Id, PageUrl + "/pushed"), cancellationToken: TestContext.Current.CancellationToken);
         Task<string> none = page.RunAndWaitForNavigationAsync(() => Task.CompletedTask, ReadinessState.None, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, none));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(none));
 
         Assert.Equal(PageUrl + "/pushed", url);
         Assert.Equal("Timed out after 1 seconds waiting for a navigation of the frame; no navigation was reported.", exception.Message);
@@ -178,7 +177,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task HistoryTraversalWaitsForTheNavigationItCauses()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] traversals = [0];
         session.RemoteEnd.AnswerWith("browsingContext.traverseHistory", parameters => new FakeResponse(new JsonObject(), [new FakeEvent("browsingContext.historyUpdated", HistoryEvent((string)parameters["context"]!, $"{PageUrl}/{Interlocked.Increment(ref traversals[0])}"))]));
@@ -194,7 +193,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task WaitEndsWhenTheFrameIsDetached()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
 
         Task<string> wait = page.WaitForUrlAsync("https://example.com/never", cancellationToken: TestContext.Current.CancellationToken);
@@ -207,7 +206,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task WaitIsCancelledByItsToken()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         using CancellationTokenSource cancellation = new();
 
@@ -220,7 +219,7 @@ public class NavigationWaitTests
     [Fact]
     public async Task FramesNavigateReloadAndTrackTheirOwnState()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         FakeContext child = await session.CreateFrameAsync(page.Id);
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
@@ -241,8 +240,8 @@ public class NavigationWaitTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await page.NavigateAsync(PageUrl, cancellationToken: TestContext.Current.CancellationToken);
@@ -278,16 +277,5 @@ public class NavigationWaitTests
         }
 
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(TimeSpan.FromMilliseconds(100));
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

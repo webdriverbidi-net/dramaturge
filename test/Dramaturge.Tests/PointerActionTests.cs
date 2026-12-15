@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using WebDriverBiDi.Input;
@@ -19,12 +18,12 @@ public class PointerActionTests
     [Fact]
     public async Task ClickWaitsForReadinessScrollingAsNeededThenClicksAtTheChosenPoint()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, NotReady("hidden"), Readiness("needsscroll"), Ready(2.5, -1));
 
-        await DriveAsync(time, page.Locate(new CssLocator("button")).ClickAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("button")).ClickAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         IReadOnlyList<JsonObject> checks = ScriptCalls(session, "isInteractionReady");
         Assert.Equal(3, checks.Count);
@@ -46,7 +45,7 @@ public class PointerActionTests
     [Fact]
     public async Task ClickOptionsChooseTheButtonCountPointAndModifiers()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Ready(5, 6));
@@ -65,7 +64,7 @@ public class PointerActionTests
     [Fact]
     public async Task EveryModifierKeyCanBeHeld()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Ready(0, 0));
@@ -78,7 +77,7 @@ public class PointerActionTests
     [Fact]
     public async Task DoubleClickKeepsTheOptionsButClicksTwice()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, Ready(0, 0));
@@ -94,7 +93,7 @@ public class PointerActionTests
     [Fact]
     public async Task HoverOnlyMovesThePointer()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("link-1"));
         AnswerScripts(session, Ready(1, 1));
@@ -108,7 +107,7 @@ public class PointerActionTests
     [Fact]
     public async Task ForcedClickSkipsTheChecksButScrollsTheElementIntoView()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session);
@@ -133,13 +132,13 @@ public class PointerActionTests
     [InlineData("obscured by <div class=\"overlay\"></div>", "the element was obscured by <div class=\"overlay\"></div>")]
     public async Task ActionThatTimesOutSaysWhichCheckFailed(string reason, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("button-1"));
         AnswerScripts(session, NotReady(reason));
 
         Task click = page.Locate(new CssLocator("button")).ClickAsync(new ClickOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, click));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(click));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"button\" to be ready to be clicked; {observed}.", exception.Message);
         Assert.Empty(session.RemoteEnd.CommandsFor("input.performActions"));
@@ -148,12 +147,12 @@ public class PointerActionTests
     [Fact]
     public async Task ActionWaitsForAMatchAndRejectsSeveral()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(0));
 
         Task hover = page.Locate(new CssLocator("a")).HoverAsync(new PointerActionOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException timeout = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, hover));
+        WebDriverBiDiTimeoutException timeout = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(hover));
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
         Assert.EndsWith("to be ready to be hovered; no element matched.", timeout.Message);
@@ -163,7 +162,7 @@ public class PointerActionTests
     [Fact]
     public async Task CommandThatFailsWhileTheFrameNavigatesIsRetried()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] lookups = [0];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => Interlocked.Increment(ref lookups[0]) == 1
@@ -171,7 +170,7 @@ public class PointerActionTests
             : new FakeResponse(ProtocolJson.Nodes("button-1")));
         AnswerScripts(session, Ready(0, 0));
 
-        await DriveAsync(time, page.Locate(new CssLocator("button")).ClickAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("button")).ClickAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(2, session.RemoteEnd.CommandsFor("browsingContext.locateNodes").Count);
         Assert.Single(session.RemoteEnd.CommandsFor("input.performActions"));
@@ -180,7 +179,7 @@ public class PointerActionTests
     [Fact]
     public async Task CommandThatFailsWithoutANavigationFailsTheAction()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         FakeContext childFrame = await session.CreateFrameAsync(page.Id);
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
@@ -195,12 +194,12 @@ public class PointerActionTests
     [Fact]
     public async Task ActionThatKeepsFailingWhileTheFrameNavigatesTimesOut()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => FakeResponse.Failure("unknown error", "Inspected target navigated or closed", NavigationStarted(page.Id)));
 
         Task click = page.Locate(new CssLocator("button")).ClickAsync(new ClickOptions() { Timeout = TimeSpan.FromSeconds(1) }, TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, click));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(click));
 
         Assert.Equal("Timed out after 1 seconds waiting for css \"button\" to be ready to be clicked; the frame navigated while the element was checked.", exception.Message);
     }
@@ -216,12 +215,12 @@ public class PointerActionTests
     [Fact]
     public async Task ScrollIntoViewWaitsForAVisibleElementAndScrollsItOnce()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("section-1"));
         AnswerScripts(session, States("failure", "missingState", "hidden"), States("failure", "missingState", "notinview"), States("success", null, null));
 
-        await DriveAsync(time, page.Locate(new CssLocator("section")).ScrollIntoViewIfNeededAsync(cancellationToken: TestContext.Current.CancellationToken));
+        await time.DriveAsync(page.Locate(new CssLocator("section")).ScrollIntoViewIfNeededAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(3, ScriptCalls(session, "queryElementStates").Count);
         Assert.Contains("['stable', 'visible', 'inview']", (string?)ScriptCalls(session, "queryElementStates")[0]["params"]!["functionDeclaration"]);
@@ -234,13 +233,13 @@ public class PointerActionTests
     [InlineData(1, "error", "notconnected", "the element was removed from the document")]
     public async Task ScrollIntoViewThatTimesOutSaysWhy(int matches, string? status, string? detail, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(matches));
         AnswerScripts(session, States(status ?? "success", status == "error" ? "message" : "missingState", detail));
 
         Task scroll = page.Locate(new CssLocator("section")).ScrollIntoViewIfNeededAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, scroll));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(scroll));
 
         Assert.Equal($"Timed out after 1 seconds waiting for css \"section\" to be in view; {observed}.", exception.Message);
     }
@@ -248,7 +247,7 @@ public class PointerActionTests
     [Fact]
     public async Task ScrollIntoViewRejectsSeveralMatches()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
@@ -257,8 +256,8 @@ public class PointerActionTests
 
     private static async Task<TimedPage> OpenPageAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -336,16 +335,5 @@ public class PointerActionTests
     private static JsonNode? ObjectEntry(JsonNode serializedObject, string name)
     {
         return serializedObject["value"]!.AsArray().Single(entry => (string?)entry![0] == name)![1]!["value"];
-    }
-
-    private static async Task DriveAsync(FakeTimeProvider time, Task operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        await operation;
     }
 }

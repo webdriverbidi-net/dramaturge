@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 
@@ -18,7 +17,7 @@ public class ContentFrameTests
     [Fact]
     public async Task ContentWindowNamesTheTrackedFrame()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         Frame expected = page.Frames[1];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("iframe-1"));
@@ -37,12 +36,12 @@ public class ContentFrameTests
     [Fact]
     public async Task ElementAndFrameAreWaitedFor()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerInTurn(session, "browsingContext.locateNodes", ProtocolJson.Nodes(0), ProtocolJson.Nodes("iframe-1"));
         AnswerInTurn(session, "script.callFunction", ProtocolJson.Success(new JsonObject() { ["type"] = "null" }), Window("not-yet-tracked"), Window(page.Frames[1].Id));
 
-        Frame frame = await DriveAsync(time, page.Locate(new CssLocator("iframe")).ContentFrameAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Frame frame = await time.DriveAsync(page.Locate(new CssLocator("iframe")).ContentFrameAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Same(page.Frames[1], frame);
         Assert.Equal(4, session.RemoteEnd.CommandsFor("browsingContext.locateNodes").Count);
@@ -55,13 +54,13 @@ public class ContentFrameTests
     [InlineData(1, "untracked", "the frame was not tracked yet")]
     public async Task FrameNotFoundInTimeSaysWhy(int matches, string? window, string observed)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(matches));
         session.RemoteEnd.AnswerWith("script.callFunction", window == "null" ? ProtocolJson.Success(new JsonObject() { ["type"] = "null" }) : Window("untracked"));
 
         Task<Frame> find = page.Locate(new CssLocator("iframe")).ContentFrameAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, find));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(find));
 
         Assert.Equal($"Timed out after 1 seconds waiting for the frame of css \"iframe\"; {observed}.", exception.Message);
     }
@@ -69,7 +68,7 @@ public class ContentFrameTests
     [Fact]
     public async Task ElementThatIsNotAFrameFailsAtOnce()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes("div-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(new JsonObject() { ["type"] = "undefined" }));
@@ -83,7 +82,7 @@ public class ContentFrameTests
     [Fact]
     public async Task SeveralFrameElementsAreAmbiguous()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageWithFrameAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageWithFrameAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", ProtocolJson.Nodes(2));
 
@@ -92,8 +91,8 @@ public class ContentFrameTests
 
     private static async Task<TimedPage> OpenPageWithFrameAsync()
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await session.CreateFrameAsync(page.Id);
@@ -111,17 +110,5 @@ public class ContentFrameTests
     {
         int[] calls = [0];
         session.RemoteEnd.AnswerWith(method, _ => results[Math.Min(Interlocked.Increment(ref calls[0]), results.Length) - 1].DeepClone());
-    }
-
-    // Moves fake time on by one poll interval at a time until the operation completes.
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        return await operation;
     }
 }

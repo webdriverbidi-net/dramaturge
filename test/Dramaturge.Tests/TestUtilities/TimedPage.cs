@@ -5,7 +5,6 @@
 
 namespace Dramaturge.TestUtilities;
 
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 
 /// <summary>
@@ -15,4 +14,4 @@ using WebDriverBiDi;
 /// <param name="Session">The fake session answering the driver.</param>
 /// <param name="Page">The page.</param>
 /// <param name="Time">The fake clock.</param>
-public sealed record TimedPage(BiDiDriver Driver, FakeSession Session, Page Page, FakeTimeProvider Time);
+public sealed record TimedPage(BiDiDriver Driver, FakeSession Session, Page Page, VirtualClock Time);

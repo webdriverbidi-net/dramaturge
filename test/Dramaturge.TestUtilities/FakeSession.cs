@@ -82,12 +82,13 @@ public sealed class FakeSession
     /// <summary>
     /// Creates a driver connected to a fake remote end answered by a new fake session.
     /// </summary>
+    /// <param name="clock">The clock the driver's commands time out on, or <see langword="null"/> for the real one.</param>
     /// <returns>The started driver and the session.</returns>
-    public static async Task<ConnectedSession> ConnectAsync()
+    public static async Task<ConnectedSession> ConnectAsync(VirtualClock? clock = null)
     {
-        FakeRemoteEnd remoteEnd = new();
+        FakeRemoteEnd remoteEnd = new(clock);
         FakeSession session = new(remoteEnd);
-        BiDiDriver driver = new(TimeSpan.FromSeconds(10), new Transport(remoteEnd));
+        BiDiDriver driver = new(TimeSpan.FromSeconds(10), remoteEnd.CreateTransport());
         await driver.StartAsync("ws://fake.remote.end/session");
         return new ConnectedSession(driver, session);
     }

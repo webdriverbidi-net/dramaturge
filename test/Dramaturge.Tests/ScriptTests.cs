@@ -7,7 +7,6 @@ namespace Dramaturge;
 
 using System.Text.Json.Nodes;
 using Dramaturge.TestUtilities;
-using Microsoft.Extensions.Time.Testing;
 using WebDriverBiDi;
 using WebDriverBiDi.BrowsingContext;
 using WebDriverBiDi.Script;
@@ -19,7 +18,7 @@ public class ScriptTests
     [Fact]
     public async Task EvaluateCallsTheFunctionInThePagesOwnRealm()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(Number(5)));
 
@@ -41,7 +40,7 @@ public class ScriptTests
     [Fact]
     public async Task EvaluateInAFrameCallsItsContext()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         FakeContext child = await session.CreateFrameAsync(page.Id);
         await driver.Session.StatusAsync(new WebDriverBiDi.Session.StatusCommandParameters(), cancellationToken: TestContext.Current.CancellationToken);
@@ -56,13 +55,13 @@ public class ScriptTests
     [Fact]
     public async Task EvaluateOnALocatorPassesTheElementFirst()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] lookups = [0];
         session.RemoteEnd.AnswerWith("browsingContext.locateNodes", _ => Interlocked.Increment(ref lookups[0]) == 1 ? ProtocolJson.Nodes(0) : ProtocolJson.Nodes("item-1"));
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(String("42")));
 
-        string id = await DriveAsync(time, page.Locate(new CssLocator("#item")).EvaluateAsync<string>("(element, name) => element.dataset[name]", [LocalValue.String("id")], cancellationToken: TestContext.Current.CancellationToken));
+        string id = await time.DriveAsync(page.Locate(new CssLocator("#item")).EvaluateAsync<string>("(element, name) => element.dataset[name]", [LocalValue.String("id")], cancellationToken: TestContext.Current.CancellationToken));
         RemoteValue raw = await page.Locate(new CssLocator("#item")).EvaluateAsync("(element) => element.id", [], cancellationToken: TestContext.Current.CancellationToken);
         string withoutArguments = await page.Locate(new CssLocator("#item")).EvaluateAsync<string>("(element) => element.id", cancellationToken: TestContext.Current.CancellationToken);
         RemoteValue rawWithoutArguments = await page.Locate(new CssLocator("#item")).EvaluateAsync("(element) => element.id", cancellationToken: TestContext.Current.CancellationToken);
@@ -81,11 +80,11 @@ public class ScriptTests
     [Fact]
     public async Task WaitForFunctionCallsAgainUntilTheValueIsTruthy()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         AnswerInTurn(session, ProtocolJson.Success(Null()), ProtocolJson.Success(Boolean(false)), ProtocolJson.Success(Object()));
 
-        RemoteValue value = await DriveAsync(time, page.WaitForFunctionAsync("(name) => window[name]", [LocalValue.String("ready")], cancellationToken: TestContext.Current.CancellationToken));
+        RemoteValue value = await time.DriveAsync(page.WaitForFunctionAsync("(name) => window[name]", [LocalValue.String("ready")], cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.IsType<KeyValuePairCollectionRemoteValue>(value);
         IReadOnlyList<JsonObject> calls = session.RemoteEnd.CommandsFor("script.callFunction");
@@ -104,7 +103,7 @@ public class ScriptTests
     [InlineData("bigint", "0", "0n")]
     public async Task WaitForFunctionThatTimesOutSaysWhatItLastReturned(string type, string? value, string described)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         JsonObject result = new() { ["type"] = type };
         if (value is not null)
@@ -115,7 +114,7 @@ public class ScriptTests
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(result));
 
         Task<string> wait = page.WaitForFunctionAsync<string>("() => value", timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, wait));
+        WebDriverBiDiTimeoutException exception = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(wait));
 
         Assert.Equal($"Timed out after 1 seconds waiting for the function to return a truthy value; it last returned {described}.", exception.Message);
     }
@@ -126,7 +125,7 @@ public class ScriptTests
     [InlineData("bigint", "1")]
     public async Task TruthyValuesEndTheWait(string type, object value)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Success(new JsonObject() { ["type"] = type, ["value"] = JsonValue.Create(value) }));
 
@@ -138,14 +137,14 @@ public class ScriptTests
     [Fact]
     public async Task WaitForFunctionCallsAgainWhenTheFrameNavigatesDuringACall()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         int[] calls = [0];
         session.RemoteEnd.AnswerWith("script.callFunction", _ => Interlocked.Increment(ref calls[0]) == 1
             ? FakeResponse.Failure("unknown error", "Inspected target navigated or closed", new FakeEvent("browsingContext.navigationStarted", new JsonObject() { ["context"] = page.Id, ["navigation"] = "navigation-2", ["timestamp"] = 1790000000000, ["url"] = "https://example.com/next" }))
             : new FakeResponse(ProtocolJson.Success(Boolean(true))));
 
-        RemoteValue value = await DriveAsync(time, page.WaitForFunctionAsync("() => true", cancellationToken: TestContext.Current.CancellationToken));
+        RemoteValue value = await time.DriveAsync(page.WaitForFunctionAsync("() => true", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(value.As<BooleanRemoteValue>().Value);
         Assert.Equal(2, calls[0]);
@@ -154,15 +153,15 @@ public class ScriptTests
     [Fact]
     public async Task WaitForFunctionReportsWhatItLastSawWhenTimeRunsOut()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider time) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock time) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", _ => FakeResponse.Failure("unknown error", "gone", new FakeEvent("browsingContext.navigationStarted", new JsonObject() { ["context"] = page.Id, ["navigation"] = "navigation-2", ["timestamp"] = 1790000000000, ["url"] = "https://example.com/next" })));
 
         Task<RemoteValue> navigating = page.WaitForFunctionAsync("() => true", timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException navigated = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, navigating));
+        WebDriverBiDiTimeoutException navigated = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(navigating));
         session.RemoteEnd.NeverAnswer("script.callFunction");
         Task<RemoteValue> hanging = page.WaitForFunctionAsync("() => true", timeout: TimeSpan.FromSeconds(1), cancellationToken: TestContext.Current.CancellationToken);
-        WebDriverBiDiTimeoutException running = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => DriveAsync(time, hanging));
+        WebDriverBiDiTimeoutException running = await Assert.ThrowsAsync<WebDriverBiDiTimeoutException>(() => time.DriveAsync(hanging));
 
         Assert.EndsWith("; the frame navigated while it ran.", navigated.Message);
         Assert.EndsWith("; it was still running.", running.Message);
@@ -172,7 +171,7 @@ public class ScriptTests
     [Fact]
     public async Task CallTimingOutEndsTheWaitWhateverTheBudgetsClockSays()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync(commandsOnTheRealClock: true);
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.NeverAnswer("script.callFunction");
 
@@ -184,7 +183,7 @@ public class ScriptTests
     [Fact]
     public async Task WaitForFunctionLetsOtherScriptErrorsThrough()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", ProtocolJson.Exception("Error: boom"));
 
@@ -197,7 +196,7 @@ public class ScriptTests
     [InlineData(ReadinessState.None, "none", 1)]
     public async Task SetContentWritesTheHtmlAndKnowsTheStateOnlyWhenItWaitedForLoad(ReadinessState wait, string sent, int readyStateReads)
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.callFunction", parameters => ((string)parameters["functionDeclaration"]!).Contains("document.readyState")
             ? ProtocolJson.Success(String("complete"))
@@ -216,7 +215,7 @@ public class ScriptTests
     [Fact]
     public async Task InitScriptsArePreloadedForThePageAndCanBeRemoved()
     {
-        (BiDiDriver driver, FakeSession session, Page page, FakeTimeProvider _) = await OpenPageAsync();
+        (BiDiDriver driver, FakeSession session, Page page, VirtualClock _) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("script.addPreloadScript", new JsonObject() { ["script"] = "init-1" });
 
@@ -231,10 +230,10 @@ public class ScriptTests
         Assert.Equal("init-1", (string?)session.RemoteEnd.CommandsFor("script.removePreloadScript").Last()["params"]!["script"]);
     }
 
-    private static async Task<TimedPage> OpenPageAsync()
+    private static async Task<TimedPage> OpenPageAsync(bool commandsOnTheRealClock = false)
     {
-        FakeTimeProvider time = new();
-        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync();
+        VirtualClock time = new();
+        (BiDiDriver driver, FakeSession session) = await FakeSession.ConnectAsync(commandsOnTheRealClock ? null : time);
         BrowserGroup group = await BrowserGroup.ConnectAsync(driver, new DramaturgeOptions() { PollInterval = PollInterval, TimeProvider = time }, TestContext.Current.CancellationToken);
         Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         return new TimedPage(driver, session, page, time);
@@ -255,15 +254,4 @@ public class ScriptTests
     private static JsonObject Null() => new() { ["type"] = "null" };
 
     private static JsonObject Object() => new() { ["type"] = "object", ["value"] = new JsonArray() };
-
-    private static async Task<T> DriveAsync<T>(FakeTimeProvider time, Task<T> operation)
-    {
-        while (!operation.IsCompleted)
-        {
-            time.Advance(PollInterval);
-            await Task.WhenAny(operation, Task.Delay(5, TestContext.Current.CancellationToken));
-        }
-
-        return await operation;
-    }
 }
