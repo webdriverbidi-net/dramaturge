@@ -7,6 +7,9 @@
   },
   "homepage": "https://webdriverbidi-net.github.io/dramaturge/",
   "repository": "https://github.com/webdriverbidi-net/dramaturge",
+  "documentationUrl": "https://webdriverbidi-net.github.io/dramaturge/articles/coding-agents.html",
+  "supportUrl": "https://github.com/webdriverbidi-net/dramaturge/issues",
+  "icon": "./.claude-plugin/icon.png",
   "license": "MIT",
   "keywords": ["dotnet", "csharp", "browser-automation", "testing", "webdriver-bidi"],
   "skills": "."
