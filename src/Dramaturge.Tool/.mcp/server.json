@@ -17,6 +17,13 @@
       "identifier": "Dramaturge.Tool",
       "version": "$version$",
       "runtimeHint": "dnx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--verbosity",
+          "value": "quiet"
+        }
+      ],
       "transport": {
         "type": "stdio"
       },

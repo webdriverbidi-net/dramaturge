@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Publishes the MCP server in a Dramaturge.Tool package to the MCP Registry, once NuGet serves the package, which the
-# registry reads to check that its README names the server. What is published is the server.json in the package.
+# Publishes the MCP server in a Dramaturge.Tool package to the MCP Registry, once NuGet serves the package. The registry
+# reads the package's README to check that it names the server. What is published is the server.json in the package.
 #
 # It logs in with the GitHub Actions job's OIDC token, so the job needs id-token: write.
 #
@@ -21,10 +21,24 @@ unzip -p "$package" .mcp/server.json > "$directory/server.json"
 id=$(jq -r '.packages[0].identifier | ascii_downcase' "$directory/server.json")
 version=$(jq -r '.packages[0].version | ascii_downcase' "$directory/server.json")
 
-# NuGet validates a pushed package before serving it, usually within minutes.
-readme="https://api.nuget.org/v3-flatcontainer/$id/$version/readme"
+# NuGet validates a pushed package before serving it, usually within minutes, and serves its README, its file, and its
+# metadata at different times. The registry needs the README, and installing the package needs the others.
+nuget="https://api.nuget.org"
+package_urls=(
+  "$nuget/v3-flatcontainer/$id/$version/readme"
+  "$nuget/v3-flatcontainer/$id/$version/$id.$version.nupkg"
+  "$nuget/v3/registration5-gz-semver2/$id/$version.json"
+)
+
+served() {
+  local url
+  for url in "${package_urls[@]}"; do
+    curl --fail --silent --head --output /dev/null "$url" || return 1
+  done
+}
+
 deadline=$((SECONDS + 1800))
-until curl --fail --silent --output /dev/null "$readme"; do
+until served; do
   if (( SECONDS >= deadline )); then
     echo "NuGet did not serve $id $version within 30 minutes." >&2
     exit 1
