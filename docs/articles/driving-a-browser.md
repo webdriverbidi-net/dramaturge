@@ -27,12 +27,14 @@ In Claude Desktop, or any host that starts local servers from a configuration fi
 {
   "mcpServers": {
     "dramaturge": {
-      "command": "dramaturge",
+      "command": "/Users/ada/.dotnet/tools/dramaturge",
       "args": ["mcp"]
     }
   }
 }
 ```
+
+Give the tool's full path, since such a host may not start servers with your shell's `PATH`, and does not expand `~`: global tools are in `.dotnet/tools` in your home directory, or, on Windows, `C:\\Users\\ada\\.dotnet\\tools\\dramaturge.exe`, its backslashes doubled as JSON needs. Claude Desktop reads the file, `claude_desktop_config.json`, when it starts, so restart it after a change.
 
 The tools are the commands under their own names, `open`, `snapshot`, `click`, `expect`, `code`, and so on, with the arguments the commands take, and `session_start`, `session_list`, and `session_stop` for the session itself. Every tool takes an optional `session`, so a host can drive several at once. A tool's result is the command's answer as text, with the same page content lines, or, for an error, its `error[code]: message — hint` line and details; `screenshot` returns the image itself unless it is given a `path`. The server's instructions, which a host shows its model, carry [the loop](#the-agents-loop) below.
 
