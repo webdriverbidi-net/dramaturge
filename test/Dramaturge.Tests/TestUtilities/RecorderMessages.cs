@@ -20,8 +20,14 @@ public static class RecorderMessages
     /// <returns>The channel's ID.</returns>
     public static async Task<string> GetChannelAsync(FakeSession session)
     {
-        JsonObject install = await session.RemoteEnd.WaitForCommandAsync("script.callFunction");
-        return (string)install["params"]!["arguments"]![0]!["value"]!["channel"]!;
+        JsonObject? install = null;
+        for (int occurrence = 1; install is null; occurrence++)
+        {
+            JsonObject call = (await session.RemoteEnd.WaitForCommandAsync("script.callFunction", occurrence))["params"]!.AsObject();
+            install = ((string)call["functionDeclaration"]!).Contains("recorder.start(") ? call : null;
+        }
+
+        return (string)install["arguments"]![0]!["value"]!["channel"]!;
     }
 
     /// <summary>
