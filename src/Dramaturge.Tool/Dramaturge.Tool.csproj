@@ -20,6 +20,8 @@
 
   <PropertyGroup>
     <PackageId>Dramaturge.Tool</PackageId>
+    <!-- Besides DotnetTool, which PackAsTool adds. -->
+    <PackageType>McpServer</PackageType>
     <!-- Shared by the three Dramaturge packages; a release sets it from its tag. -->
     <Version>0.0.1</Version>
     <Authors>WebDriverBiDi.NET Committers</Authors>
@@ -53,5 +55,19 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
     <EmbeddedResource Include="Mcp/instructions.md" />
   </ItemGroup>
+
+  <!-- The package's description of its MCP server, written as it is packed, so that it names the package's version. -->
+  <PropertyGroup>
+    <McpServerJson>$(BaseIntermediateOutputPath)mcp/server.json</McpServerJson>
+    <GenerateNuspecDependsOn>WriteMcpServerJson;$(GenerateNuspecDependsOn)</GenerateNuspecDependsOn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(McpServerJson)" Pack="true" PackagePath=".mcp/" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="WriteMcpServerJson">
+    <WriteLinesToFile File="$(McpServerJson)" Lines="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/.mcp/server.json').Replace('%24version%24', '$(PackageVersion)'))" Overwrite="true" />
+  </Target>
 
 </Project>

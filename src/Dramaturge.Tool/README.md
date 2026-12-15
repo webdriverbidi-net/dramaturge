@@ -1,5 +1,7 @@
 # Dramaturge.Tool
 
+<!-- mcp-name: io.github.webdriverbidi-net/dramaturge -->
+
 The `dramaturge` command-line tool, which installs, lists, and removes the browsers and drivers that [Dramaturge.Browsers](https://www.nuget.org/packages/Dramaturge.Browsers) keeps in its cache, records what you do in a browser as C#, keeps browser sessions open for later commands to drive, and serves those commands to MCP hosts as tools. Installing is most useful in continuous integration: install the browsers while building a machine image or before the tests run, so that no test waits for a download.
 
 It uses the same cache, download sources, and verification as the library, because it is the library: each release of the tool bundles the Dramaturge.Browsers of the same version.
