@@ -364,18 +364,19 @@ jobs:
       - name: Create local browser directory
         run: mkdir -p "$GITHUB_WORKSPACE/browsers"
 
+      # --fail, so that a server's error page is retried, then reported, rather than taken for the browser.
       - name: Install Firefox Nightly
         if: matrix.browser.name == 'firefox-nightly'
         run: |
-          curl -s -L -o firefox-nightly.tar.xz "https://download.mozilla.org/?product=firefox-nightly-latest-ssl&os=linux64&lang=en-US"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output firefox-nightly.tar.xz "https://download.mozilla.org/?product=firefox-nightly-latest-ssl&os=linux64&lang=en-US"
           tar xJf firefox-nightly.tar.xz -C "$GITHUB_WORKSPACE/browsers"
 
       - name: Install Chrome Canary
         if: matrix.browser.name == 'chrome-canary'
         run: |
-          curl -s -L "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json" \
-            | jq '.channels["Canary"]["downloads"]["chrome"].[] | select(.platform == "linux64") | .url' \
-            | xargs curl -s -L -o chrome-canary.zip
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output versions.json "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
+          url=$(jq --exit-status --raw-output '.channels.Canary.downloads.chrome[] | select(.platform == "linux64") | .url' versions.json)
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output chrome-canary.zip "$url"
           unzip chrome-canary.zip -d "$GITHUB_WORKSPACE/browsers"
           mv "$GITHUB_WORKSPACE/browsers/chrome-linux64" "$GITHUB_WORKSPACE/browsers/chrome-canary"
 
@@ -440,7 +441,7 @@ jobs:
           $installer = Join-Path $env:RUNNER_TEMP 'firefox-nightly-installer.exe'
           $extractDir = Join-Path $env:RUNNER_TEMP 'firefox-nightly-extract'
           New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
-          Invoke-WebRequest -Uri 'https://download.mozilla.org/?product=firefox-nightly-latest-ssl&os=win64&lang=en-US' -OutFile $installer
+          Invoke-WebRequest -Uri 'https://download.mozilla.org/?product=firefox-nightly-latest-ssl&os=win64&lang=en-US' -OutFile $installer -MaximumRetryCount 5 -RetryIntervalSec 5
           Start-Process -FilePath $installer -ArgumentList "/ExtractDir=$extractDir" -Wait
           Move-Item -Path (Join-Path $extractDir 'core') -Destination "$env:GITHUB_WORKSPACE\browsers\firefox"
 
@@ -449,10 +450,10 @@ jobs:
         if: matrix.browser.name == 'chrome-canary'
         run: |
           $ProgressPreference = 'SilentlyContinue'
-          $versions = Invoke-RestMethod -Uri 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json'
+          $versions = Invoke-RestMethod -Uri 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json' -MaximumRetryCount 5 -RetryIntervalSec 5
           $url = ($versions.channels.Canary.downloads.chrome | Where-Object { $_.platform -eq 'win64' }).url
           $archive = Join-Path $env:RUNNER_TEMP 'chrome-canary.zip'
-          Invoke-WebRequest -Uri $url -OutFile $archive
+          Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 5 -RetryIntervalSec 5
           [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, "$env:GITHUB_WORKSPACE\browsers")
           Move-Item -Path "$env:GITHUB_WORKSPACE\browsers\chrome-win64" -Destination "$env:GITHUB_WORKSPACE\browsers\chrome-canary"
 
