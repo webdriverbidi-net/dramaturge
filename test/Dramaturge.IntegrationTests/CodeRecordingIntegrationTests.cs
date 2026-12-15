@@ -325,6 +325,25 @@ public class CodeRecordingIntegrationTests
             statements);
     }
 
+    [Theory]
+    [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
+    public async Task AlertIsLocatedByItsRoleAndItsMessageAsserted(BrowserKind browserKind)
+    {
+        await using TestPageServer server = await TestPageServer.StartAsync();
+        await using BrowserGroup group = await TestBrowsers.LaunchAsync(browserKind);
+        Page page = await group.DefaultBrowser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await page.NavigateAsync(server.UrlFor("recording.html"), cancellationToken: TestContext.Current.CancellationToken);
+        await page.EvaluateAsync<object?>("() => { const problem = document.createElement('p'); problem.id = 'problem'; problem.setAttribute('role', 'alert'); problem.textContent = 'Please give your name.'; document.body.append(problem); }", cancellationToken: TestContext.Current.CancellationToken);
+        CodeRecording recording = await group.DefaultBrowser.RecordCodeAsync(cancellationToken: TestContext.Current.CancellationToken);
+        List<string> statements = [];
+        recording.OnStatement.AddObserver(e => statements.Add(e.Statement));
+
+        await Expect(page.Locate(new CssLocator("#problem"))).ToContainTextAsync("Please give your name.", cancellationToken: TestContext.Current.CancellationToken);
+        await recording.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["await Expect(page.GetByRole(\"alert\")).ToContainTextAsync(\"Please give your name.\");"], statements);
+    }
+
     // Assertions of the kinds the toolbar adds, and the page's URL and title, are recorded once they are met; others are not.
     [Theory]
     [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]

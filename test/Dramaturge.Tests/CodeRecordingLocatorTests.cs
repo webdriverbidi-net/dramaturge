@@ -125,6 +125,50 @@ public class CodeRecordingLocatorTests
         Assert.DoesNotContain(session.RemoteEnd.CommandsFor("browsingContext.locateNodes"), command => (string?)command["params"]!["locator"]!["matchType"] == "full");
     }
 
+    [Theory]
+    [InlineData("alert", "page.GetByRole(\"alert\")")]
+    [InlineData("log", "page.GetByRole(\"log\")")]
+    [InlineData("marquee", "page.GetByRole(\"marquee\")")]
+    [InlineData("status", "page.GetByRole(\"status\")")]
+    [InlineData("timer", "page.GetByRole(\"timer\")")]
+    [InlineData("paragraph", "page.GetByText(\"Please give your name.\")")]
+    public async Task LiveRegionIsFoundByItsRoleBeforeItsText(string role, string expected)
+    {
+        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
+        await using BiDiDriver ownedDriver = driver;
+        Answer(session, request => request.Kind is "role" or "text" ? [Target] : []);
+
+        string statement = await RecordClickAsync(driver, session, page, new JsonObject() { ["role"] = role, ["name"] = string.Empty, ["text"] = "Please give your name.", ["cssPath"] = "#problem", ["labels"] = new JsonArray() });
+
+        Assert.Equal($"await {expected}.ClickAsync();", statement);
+    }
+
+    [Fact]
+    public async Task LiveRegionTheRoleDoesNotFindAloneIsFoundByItsText()
+    {
+        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
+        await using BiDiDriver ownedDriver = driver;
+        Answer(session, request => request.Kind == "role" ? ["node-9", Target] : request.Kind == "text" ? [Target] : []);
+
+        string statement = await RecordClickAsync(driver, session, page, new JsonObject() { ["role"] = "alert", ["name"] = string.Empty, ["text"] = "Please give your name.", ["cssPath"] = "#problem", ["labels"] = new JsonArray() });
+
+        Assert.Equal("await page.GetByText(\"Please give your name.\").ClickAsync();", statement);
+    }
+
+    // The message is asserted in full, since the role does not find the element by it.
+    [Fact]
+    public async Task TextAssertionOnALiveRegionChecksItsMessage()
+    {
+        (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
+        await using BiDiDriver ownedDriver = driver;
+        Answer(session, request => request.Kind is "role" or "text" ? [Target] : []);
+        JsonObject facts = new() { ["role"] = "alert", ["name"] = string.Empty, ["text"] = "Please give your name, a valid email, a membership, agreement to the borrowing rules.", ["cssPath"] = "#problem", ["labels"] = new JsonArray() };
+
+        string statement = await RecordAssertTextAsync(driver, session, page, facts, "Please give your name, a valid email, a membership, agreement to the borrowing rules.");
+
+        Assert.Equal("await Expect(page.GetByRole(\"alert\")).ToContainTextAsync(\"Please give your name, a valid email, a membership, agreement to the borrowing rules.\");", statement);
+    }
+
     [Fact]
     public async Task CandidateTheBrowserCannotResolveIsSkipped()
     {
