@@ -3,8 +3,8 @@
 # Triggered by pushing a vX.Y.Z tag on a commit that is on main. Runs the full test suite (through
 # _tests.yml), builds and publishes the documentation site, and packs and pushes the Dramaturge,
 # Dramaturge.Browsers, Dramaturge.Tool, Dramaturge.Xunit, Dramaturge.NUnit, Dramaturge.MSTest, and Dramaturge.TUnit
-# packages, which share the tag's version. The publishing jobs need the
-# tests, so a failure on the tagged commit publishes nothing.
+# packages, which share the tag's version, and lists the tool's MCP server in the MCP Registry. The publishing jobs
+# need the tests, so a failure on the tagged commit publishes nothing.
 #
 # Run by hand (workflow_dispatch) on main or a release tag, it only builds and publishes the documentation, for
 # changes to the documentation alone; it runs no tests and publishes no packages.
@@ -170,3 +170,11 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: dotnet nuget push "*.nupkg" --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key "${NUGET_API_KEY}"
+
+      # The registry is a listing, in preview, so its failure leaves the release as it is; running the job again
+      # publishes the server without pushing the packages again. A prerelease is not listed, since the registry would
+      # give it to everyone once it is the newest.
+      - name: Publish the MCP server to the MCP Registry
+        if: ${{ !contains(github.ref_name, '-') }}
+        continue-on-error: true
+        run: ./scripts/publish-mcp-server.sh "Dramaturge.Tool.${PACKAGE_VERSION}.nupkg"

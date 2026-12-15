@@ -5,6 +5,8 @@
 # runs it on its pack output before pushing, and the CI unit-test job runs it on a pack of the solution, so a
 # change that would break it fails a pull request rather than a release.
 #
+# It also checks that the tool's package describes its MCP server as the MCP Registry needs it to.
+#
 # Usage: check-release-packages.sh <directory>
 
 set -euo pipefail
@@ -33,6 +35,23 @@ for id in "${allowed[@]}"; do
   if (( ${#matches[@]} == 0 )); then
     echo "FAIL no package for $id was produced."
     status=1
+  fi
+done
+
+# The MCP Registry lists the tool's MCP server by the package's server.json, whose versions must be the package's, and
+# only if the package's README names the same server.
+for package in "$directory"/Dramaturge.Tool.[0-9]*.nupkg; do
+  version=$(unzip -p "$package" '*.nuspec' | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -n 1)
+  server=$(unzip -p "$package" .mcp/server.json 2>/dev/null || true)
+  name=$(jq -r '.name' <<< "$server")
+  if [[ "$(jq -r '[.version, .packages[].version] | unique | join(" ")' <<< "$server")" != "$version" ]]; then
+    echo "FAIL $(basename "$package") has no .mcp/server.json for version $version."
+    status=1
+  elif ! unzip -p "$package" README.md | grep -F "<!-- mcp-name: $name -->" > /dev/null; then
+    echo "FAIL $(basename "$package") has a README that does not name its MCP server, $name."
+    status=1
+  else
+    echo "ok   MCP server $name $version"
   fi
 done
 
