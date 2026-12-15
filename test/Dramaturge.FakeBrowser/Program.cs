@@ -16,6 +16,7 @@
 //   request body.
 // - DRAMATURGE_FAKE_BROWSER_CHILD_PID_FILE: starts a child process that never exits, writing its
 //   ID to this file; a graceful exit kills the child, as a real browser ends its own processes.
+// - DRAMATURGE_FAKE_BROWSER_HOST: the address Firefox reports listening on, 127.0.0.1 by default.
 // - DRAMATURGE_FAKE_BROWSER_EXIT_FILE: a file written with "graceful" when asked to exit.
 using System.Diagnostics;
 using System.Net;
@@ -124,7 +125,7 @@ else if (mode != "silent")
     }
     else if (firefoxPortIndex > 0 && firefoxPortIndex < args.Length)
     {
-        Console.Error.WriteLine($"WebDriver BiDi listening on ws://127.0.0.1:{ChoosePort(args[firefoxPortIndex])}");
+        Console.Error.WriteLine($"WebDriver BiDi listening on ws://{Environment.GetEnvironmentVariable(VariablePrefix + "HOST") ?? "127.0.0.1"}:{ChoosePort(args[firefoxPortIndex])}");
     }
 }
 

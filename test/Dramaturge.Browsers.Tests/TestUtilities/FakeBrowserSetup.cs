@@ -37,12 +37,14 @@ public sealed class FakeBrowserSetup : IDisposable
     /// </summary>
     /// <param name="mode">The fake browser's mode, or <see langword="null"/> to report readiness normally.</param>
     /// <param name="startChild">A value indicating whether the fake browser starts a child process.</param>
-    public FakeBrowserSetup(string? mode = null, bool startChild = false)
+    /// <param name="host">The address the fake browser reports listening on as Firefox, or <see langword="null"/> for 127.0.0.1.</param>
+    public FakeBrowserSetup(string? mode = null, bool startChild = false, string? host = null)
     {
         this.variables[VariablePrefix + "MODE"] = mode;
         this.variables[VariablePrefix + "LOG"] = this.LogFile;
         this.variables[VariablePrefix + "CHILD_PID_FILE"] = startChild ? this.ChildProcessIdFile : null;
         this.variables[VariablePrefix + "EXIT_FILE"] = this.ExitFile;
+        this.variables[VariablePrefix + "HOST"] = host;
     }
 
     /// <summary>

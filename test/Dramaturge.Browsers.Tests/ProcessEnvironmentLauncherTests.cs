@@ -70,6 +70,20 @@ public class ProcessEnvironmentLauncherTests
     }
 
     [Fact]
+    public async Task ConnectionExceptionExplainsTheStateOfTheDriver()
+    {
+        using FakeBrowserSetup fakeBrowser = new();
+        using DriverOverride driverOverride = new();
+        await using BrowserLauncher launcher = fakeBrowser.Apply(BrowserLauncher.Configure(BrowserKind.Chrome)).LaunchUsingDriver().Build();
+        await launcher.LaunchAsync(TestContext.Current.CancellationToken);
+
+        BrowserLaunchException exception = launcher.CreateConnectionException(new InvalidOperationException("No answer."));
+
+        Assert.StartsWith("Could not connect to the browser at ws://127.0.0.1:9/session/fake-session: No answer. The launched process is still running.", exception.Message);
+        Assert.Null(exception.ExitCode);
+    }
+
+    [Fact]
     public async Task DriverThatExitsBeforeReadyIsRetriedOnAnotherPort()
     {
         using FakeBrowserSetup fakeBrowser = new(mode: "exit:1");

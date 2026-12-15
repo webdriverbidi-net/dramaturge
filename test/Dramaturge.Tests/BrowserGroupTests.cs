@@ -88,6 +88,18 @@ public class BrowserGroupTests
     }
 
     [Fact]
+    public async Task LaunchThatCannotConnectSaysWhere()
+    {
+        // Nothing has to refuse the connection: no attempt is made once the timeout has passed.
+        BrowserLauncherBuilder builder = BrowserLauncher.Configure(BrowserKind.Firefox).ConnectToExisting(new Uri("ws://127.0.0.1:9/session")).WithLaunchTimeout(TimeSpan.FromTicks(1));
+
+        BrowserLaunchException exception = await Assert.ThrowsAsync<BrowserLaunchException>(() => BrowserGroup.LaunchAsync(builder, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.StartsWith("Could not connect to the browser at ws://127.0.0.1:9/session: ", exception.Message);
+        Assert.IsType<WebDriverBiDiTimeoutException>(exception.InnerException);
+    }
+
+    [Fact]
     public async Task CancelledLaunchFails()
     {
         await using ScriptedBiDiServer server = await ScriptedBiDiServer.StartAsync();
