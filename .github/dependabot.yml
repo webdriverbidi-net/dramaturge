@@ -9,6 +9,13 @@ updates:
       - "src/**"
     schedule:
       interval: "weekly"
+    # exclude-paths has not kept src's projects out of these updates, so the
+    # packages' minimums are ignored here too. NUnit is not: its tests reference
+    # the same package, and would stop getting updates.
+    ignore:
+      - dependency-name: "xunit.v3.extensibility.core"
+      - dependency-name: "MSTest.TestFramework"
+      - dependency-name: "TUnit.Core"
     groups:
       mstest:
         patterns:
