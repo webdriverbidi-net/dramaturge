@@ -175,9 +175,11 @@ jobs:
       - name: Build
         run: dotnet build --configuration Debug --no-restore -warnaserror
 
+      # Run directly, not through dotnet test, which hides xunit's reports of tests still running.
       - name: Test automation library (with coverage)
         run: >
-          dotnet test --project test/Dramaturge.Tests --configuration Debug --no-build --verbosity normal
+          test/Dramaturge.Tests/bin/Debug/net11.0/Dramaturge.Tests
+          --long-running 60 --xunit-diagnostics on
           --coverlet --coverlet-output-format lcov
           --coverlet-include "[Dramaturge]*"
           --results-directory test/coverage-debug --coverlet-file-prefix lcov-dramaturge
