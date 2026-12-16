@@ -44,7 +44,7 @@ public sealed class HarReplayIntegrationTests : IDisposable
     [MemberData(nameof(TestBrowsers.All), MemberType = typeof(TestBrowsers))]
     public async Task RedirectedFetchIsReplayed(BrowserKind browserKind)
     {
-        Assert.SkipWhen(browserKind == BrowserKind.Chrome, "Chrome sometimes sends no network.beforeRequestSent for the request a provided redirect leads to, so the intercept misses it and it reaches the server.");
+        Assert.SkipWhen(browserKind == BrowserKind.Chrome, "Chrome sometimes sends no network.beforeRequestSent for the request a provided redirect leads to, so the intercept misses it and it reaches the server (https://issues.chromium.org/issues/597453893).");
         await using TestPageServer server = await TestPageServer.StartAsync();
         await using BrowserGroup group = await TestBrowsers.LaunchAsync(browserKind);
         NetworkTranscript transcript = NetworkTranscript.Record(group);
