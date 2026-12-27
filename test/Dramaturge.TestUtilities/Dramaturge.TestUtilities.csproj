@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="WebDriverBiDi" Version="0.0.64" />
+    <PackageReference Include="WebDriverBiDi" Version="0.0.68" />
   </ItemGroup>
 
 </Project>

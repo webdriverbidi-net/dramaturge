@@ -17,7 +17,7 @@ public class BrowserLocator
     /// </summary>
     public const string LoggerComponentName = "Browser Locator";
 
-    private readonly ObservableEventInvocable<LogMessageEventArgs> invocableLogMessageObservableEvent = new("browserLocator.logMessage");
+    private readonly ObservableEventSource<LogMessageEventArgs> logMessageEventSource = new("browserLocator.logMessage");
     private readonly BrowserLocatorSettings settings;
     private readonly DriverLocator? driverLocator;
 
@@ -31,7 +31,7 @@ public class BrowserLocator
         if (settings.IncludeDriver)
         {
             this.driverLocator = new DriverLocator(settings);
-            this.driverLocator.OnLogMessage.AddObserver(this.invocableLogMessageObservableEvent.InvokeNotifyObserversAsync);
+            this.driverLocator.OnLogMessage.AddObserver(this.logMessageEventSource.NotifyObserversAsync);
         }
     }
 
@@ -53,7 +53,7 @@ public class BrowserLocator
     /// <summary>
     /// Gets an observable event that notifies when a log message is emitted by the browser locator.
     /// </summary>
-    public ObservableEvent<LogMessageEventArgs> OnLogMessage => this.invocableLogMessageObservableEvent;
+    public ObservableEvent<LogMessageEventArgs> OnLogMessage => this.logMessageEventSource.Event;
 
     /// <summary>
     /// Finds the browser executable, downloading it if necessary.
@@ -394,7 +394,7 @@ public class BrowserLocator
     /// <returns>The task object representing the asynchronous operation.</returns>
     protected async Task LogAsync(string message, WebDriverBiDiLogLevel level)
     {
-        await this.invocableLogMessageObservableEvent.InvokeNotifyObserversAsync(new LogMessageEventArgs(message, level, LoggerComponentName)).ConfigureAwait(false);
+        await this.logMessageEventSource.NotifyObserversAsync(new LogMessageEventArgs(message, level, LoggerComponentName)).ConfigureAwait(false);
     }
 
     private async Task<LocatedBrowser> LocateBrowserPathAsync(CancellationToken cancellationToken)

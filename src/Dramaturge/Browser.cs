@@ -27,8 +27,8 @@ public sealed class Browser
     private readonly object lockObject = new();
     private readonly List<Page> pages = [];
     private readonly List<RouteRegistration> routes = [];
-    private readonly ObservableEventInvocable<PageEventArgs> onPageCreated = new("automation.pageCreated");
-    private readonly ObservableEventInvocable<PageEventArgs> onPageClosed = new("automation.pageClosed");
+    private readonly ObservableEventSource<PageEventArgs> onPageCreated = new("automation.pageCreated");
+    private readonly ObservableEventSource<PageEventArgs> onPageClosed = new("automation.pageClosed");
     private TraceRecording? activeTrace;
     private CodeRecording? activeCodeRecording;
 
@@ -75,12 +75,12 @@ public sealed class Browser
     /// <summary>
     /// Gets an observable event raised when a page opens in the browser, whether the library or the page opened it.
     /// </summary>
-    public ObservableEvent<PageEventArgs> OnPageCreated => this.onPageCreated;
+    public ObservableEvent<PageEventArgs> OnPageCreated => this.onPageCreated.Event;
 
     /// <summary>
     /// Gets an observable event raised when a page of the browser closes.
     /// </summary>
-    public ObservableEvent<PageEventArgs> OnPageClosed => this.onPageClosed;
+    public ObservableEvent<PageEventArgs> OnPageClosed => this.onPageClosed.Event;
 
     /// <summary>
     /// Gets the trace the browser is recording, or <see langword="null"/>.
@@ -429,7 +429,7 @@ public sealed class Browser
         try
         {
             this.Group.RegisterFrame(page.MainFrame);
-            await this.onPageCreated.InvokeNotifyObserversAsync(new PageEventArgs(page)).ConfigureAwait(false);
+            await this.onPageCreated.NotifyObserversAsync(new PageEventArgs(page)).ConfigureAwait(false);
             if (opener is not null)
             {
                 await opener.NotifyPopupAsync(page).ConfigureAwait(false);
@@ -456,7 +456,7 @@ public sealed class Browser
             this.pages.Remove(page);
         }
 
-        await this.onPageClosed.InvokeNotifyObserversAsync(new PageEventArgs(page)).ConfigureAwait(false);
+        await this.onPageClosed.NotifyObserversAsync(new PageEventArgs(page)).ConfigureAwait(false);
         await page.NotifyClosedAsync().ConfigureAwait(false);
     }
 
