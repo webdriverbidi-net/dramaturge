@@ -34,6 +34,7 @@ public static class TestBrowsers
         TestDiagnostics.Write(TestDiagnostics.Note($"{browser} launching"));
         BrowserGroup group = await BrowserGroup.LaunchAsync(builder, options, TestContext.Current.CancellationToken);
         TestDiagnostics.Write(TestDiagnostics.Note($"{browser} launched"));
+        ProtocolLogAttribute.Record(group.Driver);
         return group;
     }
 

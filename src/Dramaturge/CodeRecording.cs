@@ -41,9 +41,9 @@ public sealed class CodeRecording : IAsyncDisposable
     private readonly Dictionary<Frame, CancellationTokenSource> lookupSources = [];
     private readonly Dictionary<string, TaskCompletionSource<bool>> flushes = [];
     private readonly Dictionary<Page, string> libraryNavigations = [];
-    private readonly ObservableEventInvocable<CodeStatementEventArgs> onStatement = new("automation.codeStatement");
-    private readonly ObservableEventInvocable<CodeStatementEventArgs> onPendingStatement = new("automation.codePendingStatement");
-    private readonly ObservableEventInvocable<LocatorPickedEventArgs> onLocatorPicked = new("automation.locatorPicked");
+    private readonly ObservableEventSource<CodeStatementEventArgs> onStatement = new("automation.codeStatement");
+    private readonly ObservableEventSource<CodeStatementEventArgs> onPendingStatement = new("automation.codePendingStatement");
+    private readonly ObservableEventSource<LocatorPickedEventArgs> onLocatorPicked = new("automation.locatorPicked");
     private readonly SemaphoreSlim stopLock = new(1, 1);
     private Task processing = Task.CompletedTask;
     private RecordedStep? pending;
@@ -73,19 +73,19 @@ public sealed class CodeRecording : IAsyncDisposable
     /// <summary>
     /// Gets an event raised with each statement once it settles, in order.
     /// </summary>
-    public ObservableEvent<CodeStatementEventArgs> OnStatement => this.onStatement;
+    public ObservableEvent<CodeStatementEventArgs> OnStatement => this.onStatement.Event;
 
     /// <summary>
     /// Gets an event raised with the statement still open, each time it starts or changes: a fill that grows as the
     /// user types, or an action that a navigation, popup, download, or dialog then wraps or annotates. The same
     /// statement is raised by <see cref="OnStatement"/> once it settles.
     /// </summary>
-    public ObservableEvent<CodeStatementEventArgs> OnPendingStatement => this.onPendingStatement;
+    public ObservableEvent<CodeStatementEventArgs> OnPendingStatement => this.onPendingStatement.Event;
 
     /// <summary>
     /// Gets an event raised with each element the user picks with the toolbar's Pick locator.
     /// </summary>
-    public ObservableEvent<LocatorPickedEventArgs> OnLocatorPicked => this.onLocatorPicked;
+    public ObservableEvent<LocatorPickedEventArgs> OnLocatorPicked => this.onLocatorPicked.Event;
 
     /// <summary>
     /// Gets the whole file for a target, which can differ from the recording's, once everything the recorded documents
@@ -591,7 +591,7 @@ public sealed class CodeRecording : IAsyncDisposable
         await this.PublishAsync(settled, before).ConfigureAwait(false);
         if (picked is not null)
         {
-            await this.onLocatorPicked.InvokeNotifyObserversAsync(picked).ConfigureAwait(false);
+            await this.onLocatorPicked.NotifyObserversAsync(picked).ConfigureAwait(false);
         }
     }
 
@@ -851,7 +851,7 @@ public sealed class CodeRecording : IAsyncDisposable
 
         if (after is not null && (before is null || before.Number != after.Number || before.Text != after.Text))
         {
-            await this.onPendingStatement.InvokeNotifyObserversAsync(new CodeStatementEventArgs(after.Text)).ConfigureAwait(false);
+            await this.onPendingStatement.NotifyObserversAsync(new CodeStatementEventArgs(after.Text)).ConfigureAwait(false);
         }
     }
 
@@ -1047,7 +1047,7 @@ public sealed class CodeRecording : IAsyncDisposable
             this.namespaces.UnionWith(step.Namespaces);
         }
 
-        await this.onStatement.InvokeNotifyObserversAsync(new CodeStatementEventArgs(step.Text)).ConfigureAwait(false);
+        await this.onStatement.NotifyObserversAsync(new CodeStatementEventArgs(step.Text)).ConfigureAwait(false);
     }
 
     // The recording leaves each page where it is: the user is working in the one in front.

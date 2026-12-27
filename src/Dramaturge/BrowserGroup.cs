@@ -30,7 +30,7 @@ public sealed class BrowserGroup : IAsyncDisposable
 
     private readonly BrowserLauncher? launcher;
     private readonly bool ownsSession;
-    private readonly ObservableEventInvocable<LogMessageEventArgs> onLogMessage = new("browserGroup.logMessage");
+    private readonly ObservableEventSource<LogMessageEventArgs> onLogMessage = new("browserGroup.logMessage");
     private readonly object lockObject = new();
     private readonly List<Browser> browsers = [];
     private readonly HashSet<string> createdBrowserIds = [];
@@ -93,7 +93,7 @@ public sealed class BrowserGroup : IAsyncDisposable
     /// <summary>
     /// Gets an observable event raised when the group logs a message, such as a failure while it is disposed.
     /// </summary>
-    public ObservableEvent<LogMessageEventArgs> OnLogMessage => this.onLogMessage;
+    public ObservableEvent<LogMessageEventArgs> OnLogMessage => this.onLogMessage.Event;
 
     /// <summary>
     /// Gets the group's browsers: those it found when it started, those it created, and those created otherwise
@@ -528,7 +528,7 @@ public sealed class BrowserGroup : IAsyncDisposable
     /// <returns>A task that completes when observers are notified.</returns>
     internal Task LogAsync(string message, WebDriverBiDiLogLevel level)
     {
-        return this.onLogMessage.InvokeNotifyObserversAsync(new LogMessageEventArgs(message, level, LoggerComponentName));
+        return this.onLogMessage.NotifyObserversAsync(new LogMessageEventArgs(message, level, LoggerComponentName));
     }
 
     // Subscribes before reading the current contexts, so none can be missed; a context closed in between is

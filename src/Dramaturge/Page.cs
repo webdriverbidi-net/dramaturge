@@ -21,13 +21,13 @@ public sealed class Page
     private readonly object lockObject = new();
     private readonly List<Frame> frames = [];
     private readonly Dictionary<string, int> snapshotFrameNumbers = [];
-    private readonly ObservableEventInvocable<PageEventArgs> onClosed = new("automation.pageClosed");
-    private readonly ObservableEventInvocable<ConsoleMessageEventArgs> onConsoleMessage = new("automation.consoleMessage");
-    private readonly ObservableEventInvocable<PageErrorEventArgs> onPageError = new("automation.pageError");
-    private readonly ObservableEventInvocable<DialogEventArgs> onDialog = new("automation.dialog");
-    private readonly ObservableEventInvocable<PageEventArgs> onPopup = new("automation.popup");
+    private readonly ObservableEventSource<PageEventArgs> onClosed = new("automation.pageClosed");
+    private readonly ObservableEventSource<ConsoleMessageEventArgs> onConsoleMessage = new("automation.consoleMessage");
+    private readonly ObservableEventSource<PageErrorEventArgs> onPageError = new("automation.pageError");
+    private readonly ObservableEventSource<DialogEventArgs> onDialog = new("automation.dialog");
+    private readonly ObservableEventSource<PageEventArgs> onPopup = new("automation.popup");
     private readonly TaskCompletionSource<bool> created = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly ObservableEventInvocable<DownloadEventArgs> onDownload = new("automation.download");
+    private readonly ObservableEventSource<DownloadEventArgs> onDownload = new("automation.download");
     private readonly List<TaskCompletionSource<Download>> downloadWaiters = [];
     private readonly List<TaskCompletionSource<Page>> popupWaiters = [];
     private readonly List<RouteRegistration> routes = [];
@@ -94,7 +94,7 @@ public sealed class Page
     /// <summary>
     /// Gets an observable event raised when the page closes.
     /// </summary>
-    public ObservableEvent<PageEventArgs> OnClosed => this.onClosed;
+    public ObservableEvent<PageEventArgs> OnClosed => this.onClosed.Event;
 
     /// <summary>
     /// Gets the page's mouse, driven by viewport coordinates.
@@ -115,28 +115,28 @@ public sealed class Page
     /// <summary>
     /// Gets an observable event raised when a document of the page calls a <c>console</c> method.
     /// </summary>
-    public ObservableEvent<ConsoleMessageEventArgs> OnConsoleMessage => this.onConsoleMessage;
+    public ObservableEvent<ConsoleMessageEventArgs> OnConsoleMessage => this.onConsoleMessage.Event;
 
     /// <summary>
     /// Gets an observable event raised when a script of the page throws an error it does not catch.
     /// </summary>
-    public ObservableEvent<PageErrorEventArgs> OnPageError => this.onPageError;
+    public ObservableEvent<PageErrorEventArgs> OnPageError => this.onPageError.Event;
 
     /// <summary>
     /// Gets an observable event raised when a document of the page opens a dialog. See <see cref="Dialog"/> for
     /// how dialogs are handled.
     /// </summary>
-    public ObservableEvent<DialogEventArgs> OnDialog => this.onDialog;
+    public ObservableEvent<DialogEventArgs> OnDialog => this.onDialog.Event;
 
     /// <summary>
     /// Gets an observable event raised when the page opens another page, once that page is tracked.
     /// </summary>
-    public ObservableEvent<PageEventArgs> OnPopup => this.onPopup;
+    public ObservableEvent<PageEventArgs> OnPopup => this.onPopup.Event;
 
     /// <summary>
     /// Gets an observable event raised when a document of the page begins a download.
     /// </summary>
-    public ObservableEvent<DownloadEventArgs> OnDownload => this.onDownload;
+    public ObservableEvent<DownloadEventArgs> OnDownload => this.onDownload.Event;
 
     /// <summary>
     /// Gets a task that completes once the observers of the page's creation have been notified.
@@ -984,7 +984,7 @@ public sealed class Page
     /// <returns>A task that completes when observers are notified.</returns>
     internal Task NotifyClosedAsync()
     {
-        return this.onClosed.InvokeNotifyObserversAsync(new PageEventArgs(this));
+        return this.onClosed.NotifyObserversAsync(new PageEventArgs(this));
     }
 
     /// <summary>
@@ -994,7 +994,7 @@ public sealed class Page
     /// <returns>A task that completes when observers are notified.</returns>
     internal Task NotifyConsoleMessageAsync(ConsoleMessageEventArgs args)
     {
-        return this.onConsoleMessage.InvokeNotifyObserversAsync(args);
+        return this.onConsoleMessage.NotifyObserversAsync(args);
     }
 
     /// <summary>
@@ -1004,7 +1004,7 @@ public sealed class Page
     /// <returns>A task that completes when observers are notified.</returns>
     internal Task NotifyPageErrorAsync(PageErrorEventArgs args)
     {
-        return this.onPageError.InvokeNotifyObserversAsync(args);
+        return this.onPageError.NotifyObserversAsync(args);
     }
 
     /// <summary>
@@ -1014,7 +1014,7 @@ public sealed class Page
     /// <returns>A task that completes when observers are notified.</returns>
     internal Task NotifyDialogAsync(Dialog dialog)
     {
-        return this.onDialog.InvokeNotifyObserversAsync(new DialogEventArgs(dialog));
+        return this.onDialog.NotifyObserversAsync(new DialogEventArgs(dialog));
     }
 
     /// <summary>
@@ -1032,7 +1032,7 @@ public sealed class Page
             }
         }
 
-        return this.onPopup.InvokeNotifyObserversAsync(new PageEventArgs(popup));
+        return this.onPopup.NotifyObserversAsync(new PageEventArgs(popup));
     }
 
     /// <summary>
@@ -1050,7 +1050,7 @@ public sealed class Page
             }
         }
 
-        return this.onDownload.InvokeNotifyObserversAsync(new DownloadEventArgs(download));
+        return this.onDownload.NotifyObserversAsync(new DownloadEventArgs(download));
     }
 
     /// <summary>
