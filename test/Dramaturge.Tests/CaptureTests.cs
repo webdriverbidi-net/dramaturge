@@ -35,7 +35,7 @@ public class CaptureTests
         (BiDiDriver driver, FakeSession session, Page page) = await OpenPageAsync();
         await using BiDiDriver ownedDriver = driver;
         session.RemoteEnd.AnswerWith("browsingContext.captureScreenshot", new JsonObject() { ["data"] = Convert.ToBase64String([3]) });
-        PageScreenshotOptions options = new() { FullPage = true, Clip = new BoxClipRectangle() { X = 1, Y = 2, Width = 3, Height = 4 }, Format = new ImageFormat() { Type = "image/jpeg", Quality = 0.8 } };
+        PageScreenshotOptions options = new() { FullPage = true, Clip = new BoxClipRectangle(1, 2, 3, 4), Format = new ImageFormat("image/jpeg") { Quality = 0.8 } };
 
         await page.ScreenshotAsync(options, TestContext.Current.CancellationToken);
 

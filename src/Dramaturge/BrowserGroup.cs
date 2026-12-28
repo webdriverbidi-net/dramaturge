@@ -58,7 +58,7 @@ public sealed class BrowserGroup : IAsyncDisposable
         // Observers that raise the group's own events run apart from the driver's message thread once they await,
         // so that an observer of those events can send commands and wait for events; the group's own bookkeeping
         // still runs, in order, before the first await.
-        this.observers.Add(driver.BrowsingContext.OnContextCreated.AddObserver(e => this.AddContextAsync(e.BrowsingContextId, e.Parent, e.UserContextId, e.Url, e.OriginalOpener), ObservableEventHandlerOptions.RunHandlerAsynchronously));
+        this.observers.Add(driver.BrowsingContext.OnContextCreated.AddObserver(e => this.AddContextAsync(e.BrowsingContextId, e.ParentId, e.UserContextId, e.Url, e.OriginalOpenerId), ObservableEventHandlerOptions.RunHandlerAsynchronously));
         this.observers.Add(driver.Log.OnEntryAdded.AddObserver(this.OnLogEntryAsync, ObservableEventHandlerOptions.RunHandlerAsynchronously));
         this.observers.Add(driver.BrowsingContext.OnUserPromptOpened.AddObserver(this.OnUserPromptOpenedAsync, ObservableEventHandlerOptions.RunHandlerAsynchronously));
         this.observers.Add(driver.BrowsingContext.OnDownloadWillBegin.AddObserver(this.OnDownloadWillBeginAsync, ObservableEventHandlerOptions.RunHandlerAsynchronously));
@@ -69,7 +69,7 @@ public sealed class BrowserGroup : IAsyncDisposable
 
         // The page in front, as far as the group knows: a new tab or window comes to the front as it opens, and a
         // closed one leaves the front unknown.
-        this.observers.Add(driver.BrowsingContext.OnContextCreated.AddObserver(e => this.RecordFront(e.Parent is null ? e.BrowsingContextId : null, null)));
+        this.observers.Add(driver.BrowsingContext.OnContextCreated.AddObserver(e => this.RecordFront(e.ParentId is null ? e.BrowsingContextId : null, null)));
         this.observers.Add(driver.BrowsingContext.OnContextDestroyed.AddObserver(e => this.RecordFront(null, e.BrowsingContextId)));
         this.observers.Add(driver.OnConnectionLost.AddObserver(this.OnConnectionLostAsync));
         this.observers.Add(driver.BrowsingContext.OnNavigationStarted.AddObserver(e => this.FindFrame(e.BrowsingContextId)?.RecordNavigationStarted()));
@@ -569,42 +569,42 @@ public sealed class BrowserGroup : IAsyncDisposable
         if (options.Viewport is not null || options.DevicePixelRatio is not null)
         {
             SetViewportCommandParameters viewport = new() { Viewport = options.Viewport, DevicePixelRatio = options.DevicePixelRatio };
-            viewport.UserContexts.Add(userContextId);
+            viewport.UserContextIds.Add(userContextId);
             await this.Driver.BrowsingContext.SetViewportAsync(viewport, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (options.Locale is not null)
         {
             SetLocaleOverrideCommandParameters locale = new() { Locale = options.Locale };
-            locale.UserContexts.Add(userContextId);
+            locale.UserContextIds.Add(userContextId);
             await this.Driver.Emulation.SetLocaleOverrideAsync(locale, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (options.TimeZone is not null)
         {
             SetTimeZoneOverrideCommandParameters timeZone = new() { TimeZone = options.TimeZone };
-            timeZone.UserContexts.Add(userContextId);
+            timeZone.UserContextIds.Add(userContextId);
             await this.Driver.Emulation.SetTimeZoneOverrideAsync(timeZone, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (options.UserAgent is not null)
         {
             SetUserAgentOverrideCommandParameters userAgent = new() { UserAgent = options.UserAgent };
-            userAgent.UserContexts.Add(userContextId);
+            userAgent.UserContextIds.Add(userContextId);
             await this.Driver.Emulation.SetUserAgentOverrideAsync(userAgent, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (options.MediaFeatures is not null)
         {
             SetMediaFeaturesOverrideCommandParameters mediaFeatures = new() { Features = options.MediaFeatures };
-            mediaFeatures.UserContexts.Add(userContextId);
+            mediaFeatures.UserContextIds.Add(userContextId);
             await this.Driver.Emulation.SetMediaFeaturesOverrideAsync(mediaFeatures, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         if (options.Geolocation is not null)
         {
             SetGeolocationOverrideCoordinatesCommandParameters geolocation = new() { Coordinates = options.Geolocation };
-            geolocation.UserContexts.Add(userContextId);
+            geolocation.UserContextIds.Add(userContextId);
             await this.Driver.Emulation.SetGeolocationOverrideAsync(geolocation, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
@@ -642,7 +642,7 @@ public sealed class BrowserGroup : IAsyncDisposable
     {
         foreach (BrowsingContextInfo context in contexts.Where(context => !destroyed.Contains(context.BrowsingContextId)))
         {
-            await this.AddContextAsync(context.BrowsingContextId, parentId, context.UserContextId, context.Url, context.OriginalOpener).ConfigureAwait(false);
+            await this.AddContextAsync(context.BrowsingContextId, parentId, context.UserContextId, context.Url, context.OriginalOpenerId).ConfigureAwait(false);
             if (context.Children is not null)
             {
                 await this.AddTreeAsync(context.Children, context.BrowsingContextId, destroyed).ConfigureAwait(false);
@@ -678,11 +678,11 @@ public sealed class BrowserGroup : IAsyncDisposable
     private Task OnLogEntryAsync(EntryAddedEventArgs e)
     {
         Frame? frame = e.Source.BrowsingContextId is string contextId ? this.FindFrame(contextId) : null;
-        return (frame, e.Type) switch
+        return (frame, e) switch
         {
             (null, _) => Task.CompletedTask,
-            (_, "console") => frame.Page.NotifyConsoleMessageAsync(new ConsoleMessageEventArgs(frame, e.Method!, e.Level, e.Text ?? string.Empty, [.. e.Arguments!], e.StackTrace, e.Timestamp)),
-            (_, "javascript") => frame.Page.NotifyPageErrorAsync(new PageErrorEventArgs(frame, e.Text ?? string.Empty, e.StackTrace, e.Timestamp)),
+            (_, ConsoleEntryAddedEventArgs console) => frame.Page.NotifyConsoleMessageAsync(new ConsoleMessageEventArgs(frame, console.Method, console.Level, console.Text ?? string.Empty, [.. console.Arguments], console.StackTrace, console.Timestamp)),
+            (_, JavaScriptEntryAddedEventArgs) => frame.Page.NotifyPageErrorAsync(new PageErrorEventArgs(frame, e.Text ?? string.Empty, e.StackTrace, e.Timestamp)),
             _ => Task.CompletedTask,
         };
     }
@@ -720,7 +720,7 @@ public sealed class BrowserGroup : IAsyncDisposable
     {
         Frame? frame = e.BrowsingContextId is string contextId ? this.FindFrame(contextId) : null;
         frame?.Page.NotifyRequest(e);
-        if (!e.IsBlocked || e.Intercepts is null || !e.Intercepts.Any(this.interceptIds.ContainsKey))
+        if (!e.IsBlocked || e.InterceptIds is null || !e.InterceptIds.Any(this.interceptIds.ContainsKey))
         {
             return Task.CompletedTask;
         }

@@ -20,7 +20,7 @@ public class FakeRemoteEndTests
         (BiDiDriver driver, FakeRemoteEnd remoteEnd) = await FakeRemoteEnd.ConnectAsync();
         await using BiDiDriver ownedDriver = driver;
 
-        SubscribeCommandResult result = await driver.Session.SubscribeAsync(new SubscribeCommandParameters(["log.entryAdded"]), cancellationToken: TestContext.Current.CancellationToken);
+        SubscribeCommandResult result = await driver.Session.SubscribeAsync(new SubscribeCommandParameters("log.entryAdded"), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.StartsWith("subscription-", result.SubscriptionId);
         JsonObject sent = Assert.Single(remoteEnd.CommandsFor("session.subscribe"));

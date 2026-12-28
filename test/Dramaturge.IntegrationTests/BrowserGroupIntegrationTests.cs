@@ -45,7 +45,7 @@ public class BrowserGroupIntegrationTests
         await using TestPageServer server = await TestPageServer.StartAsync();
         await using BrowserGroup group = await TestBrowsers.LaunchAsync(browserKind);
 
-        Browser browser = await group.CreateBrowserAsync(new BrowserOptions() { Viewport = new Viewport() { Width = 640, Height = 480 } }, TestContext.Current.CancellationToken);
+        Browser browser = await group.CreateBrowserAsync(new BrowserOptions() { Viewport = new Viewport(640, 480) }, TestContext.Current.CancellationToken);
         Page page = await browser.NewPageAsync(cancellationToken: TestContext.Current.CancellationToken);
         await page.NavigateAsync(server.UrlFor("index.html"), cancellationToken: TestContext.Current.CancellationToken);
         NumberRemoteValue width = await group.Driver.Script.CallFunctionAsync<NumberRemoteValue>(page.Id, "() => window.innerWidth", cancellationToken: TestContext.Current.CancellationToken);

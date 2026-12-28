@@ -46,7 +46,7 @@ public static class ConfigurationSamples
         #region BrowserOptions
         BrowserOptions options = new()
         {
-            Viewport = new Viewport() { Width = 1280, Height = 720 },
+            Viewport = new Viewport(1280, 720),
             Locale = "fr-FR",
             TimeZone = "Europe/Paris",
             Geolocation = new GeolocationCoordinates(48.8566, 2.3522),

@@ -452,7 +452,7 @@ public sealed class Page
         return this.TraceAsync(Call("Add init script", null, "addInitScript", new TraceParameter("function", function)), this.CreateActionBudget(null, cancellationToken), async budget =>
         {
             AddPreloadScriptCommandParameters parameters = new(function);
-            parameters.Contexts.Add(this.Id);
+            parameters.BrowsingContextIds.Add(this.Id);
             AddPreloadScriptCommandResult result = await this.Browser.Group.Driver.Script.AddPreloadScriptAsync(parameters, cancellationToken: budget.CancellationToken).ConfigureAwait(false);
             return new InitScript(this.Browser.Group.Driver, result.PreloadScriptId);
         });
@@ -603,7 +603,7 @@ public sealed class Page
     public Task SetViewportSizeAsync(ulong width, ulong height, CancellationToken cancellationToken = default)
     {
         string size = $"{width}x{height}";
-        return this.TraceAsync(Call("Set viewport size", "{size}", "setViewportSize", new TraceParameter("size", size)), this.CreateActionBudget(null, cancellationToken), budget => this.SetViewportAsync(new Viewport() { Width = width, Height = height }, budget.CancellationToken));
+        return this.TraceAsync(Call("Set viewport size", "{size}", "setViewportSize", new TraceParameter("size", size)), this.CreateActionBudget(null, cancellationToken), budget => this.SetViewportAsync(new Viewport(width, height), budget.CancellationToken));
     }
 
     /// <summary>
@@ -1158,7 +1158,7 @@ public sealed class Page
 
     private async Task<RouteRegistration> AddHarRouteCoreAsync(string harPath, Func<RequestData, bool> matches, string description, HarRouteOptions? options, CancellationToken cancellationToken)
     {
-        HarRouter router = await HarRouter.CreateAsync(this.Browser.Group, harPath, options, parameters => parameters.Contexts.Add(this.Id), cancellationToken).ConfigureAwait(false);
+        HarRouter router = await HarRouter.CreateAsync(this.Browser.Group, harPath, options, parameters => parameters.BrowsingContextIds.Add(this.Id), cancellationToken).ConfigureAwait(false);
         try
         {
             return await this.AddRouteCoreAsync(matches, $"{description} from the HAR {Path.GetFileName(harPath)}", router.HandleAsync, options?.Filter, cancellationToken, router.RemoveAsync).ConfigureAwait(false);
@@ -1182,7 +1182,7 @@ public sealed class Page
         BrowserGroup group = this.Browser.Group;
         await group.EnsureNetworkEventsAsync(cancellationToken).ConfigureAwait(false);
         AddInterceptCommandParameters parameters = new(InterceptPhase.BeforeRequestSent);
-        parameters.Contexts.Add(this.Id);
+        parameters.BrowsingContextIds.Add(this.Id);
         if (filter is not null)
         {
             parameters.UrlPatterns.Add(filter);

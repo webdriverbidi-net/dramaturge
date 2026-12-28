@@ -12,7 +12,7 @@
   <ItemGroup>
     <!-- These references are pinned to the netstandard2.0 builds, so this net11.0 executable loads and runs the
          netstandard2.0-only code of Dramaturge.Browsers (see BrowsersScenario.cs) without .NET Framework. -->
-    <PackageReference Include="WebDriverBiDi" Version="0.0.68" GeneratePathProperty="true" ExcludeAssets="compile;runtime" />
+    <PackageReference Include="WebDriverBiDi" Version="0.0.69" GeneratePathProperty="true" ExcludeAssets="compile;runtime" />
     <Reference Include="$(PkgWebDriverBiDi)/lib/netstandard2.0/WebDriverBiDi.dll" />
     <ProjectReference Include="../../src/Dramaturge.Browsers/Dramaturge.Browsers.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>

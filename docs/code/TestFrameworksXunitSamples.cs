@@ -57,7 +57,7 @@ public class ChatTests : BrowserTest
 public class MobileLayoutTests : PageTest
 {
     // Applies to the browser of each test of this class.
-    protected override BrowserOptions? BrowserOptions => new() { Viewport = new Viewport() { Width = 390, Height = 844 }, Locale = "en-GB" };
+    protected override BrowserOptions? BrowserOptions => new() { Viewport = new Viewport(390, 844), Locale = "en-GB" };
 
     // Overriding the launcher or the group's options gives the class a browser of its own, launched for its tests.
     protected override BrowserLauncherBuilder ConfigureLauncher(BrowserLauncherBuilder builder)

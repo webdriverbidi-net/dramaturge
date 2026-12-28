@@ -24,8 +24,8 @@ public class CaptureIntegrationTests
 
         ImageSize viewport = PngSize(await page.ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken));
         ImageSize document = PngSize(await page.ScreenshotAsync(new PageScreenshotOptions() { FullPage = true }, TestContext.Current.CancellationToken));
-        ImageSize clip = PngSize(await page.ScreenshotAsync(new PageScreenshotOptions() { Clip = new BoxClipRectangle() { X = 10, Y = 20, Width = 50, Height = 40 } }, TestContext.Current.CancellationToken));
-        byte[] jpeg = await page.ScreenshotAsync(new PageScreenshotOptions() { Format = new ImageFormat() { Type = "image/jpeg" } }, TestContext.Current.CancellationToken);
+        ImageSize clip = PngSize(await page.ScreenshotAsync(new PageScreenshotOptions() { Clip = new BoxClipRectangle(10, 20, 50, 40) }, TestContext.Current.CancellationToken));
+        byte[] jpeg = await page.ScreenshotAsync(new PageScreenshotOptions() { Format = new ImageFormat("image/jpeg") }, TestContext.Current.CancellationToken);
         int documentHeight = await page.EvaluateAsync<int>("() => document.documentElement.scrollHeight", cancellationToken: TestContext.Current.CancellationToken);
 
         int scale = viewport.Width / 400;

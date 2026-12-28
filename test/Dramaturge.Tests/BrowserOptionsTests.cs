@@ -41,7 +41,7 @@ public class BrowserOptionsTests
             AcceptInsecureCerts = true,
             Proxy = new DirectProxyConfiguration(),
             UnhandledPromptBehavior = new UserPromptHandler() { Default = UserPromptHandlerType.Accept },
-            Viewport = new Viewport() { Width = 800, Height = 600 },
+            Viewport = new Viewport(800, 600),
             DevicePixelRatio = 2,
             Locale = "de-DE",
             TimeZone = "Europe/Berlin",
