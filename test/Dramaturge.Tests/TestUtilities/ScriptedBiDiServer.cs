@@ -29,7 +29,10 @@ public sealed class ScriptedBiDiServer : IAsyncDisposable
     /// <summary>
     /// Gets the URL of the server's WebSocket endpoint.
     /// </summary>
-    public Uri Url => new($"ws://localhost:{this.server.Port}/session");
+    /// <remarks>
+    /// The server listens on 127.0.0.1 only. Another process can listen on the same port at ::1, which localhost may reach.
+    /// </remarks>
+    public Uri Url => new($"ws://127.0.0.1:{this.server.Port}/session");
 
     /// <summary>
     /// Gets or sets the browser name the session reports.

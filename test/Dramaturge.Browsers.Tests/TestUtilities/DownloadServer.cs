@@ -52,7 +52,8 @@ public sealed class DownloadServer : IAsyncDisposable
     /// <returns>The absolute URL.</returns>
     public Uri UrlFor(string path)
     {
-        return new Uri($"http://localhost:{this.server.Port}/{path.TrimStart('/')}");
+        // The server listens on 127.0.0.1 only. Another process can listen on the same port at ::1, which localhost may reach.
+        return new Uri($"http://127.0.0.1:{this.server.Port}/{path.TrimStart('/')}");
     }
 
     /// <summary>
