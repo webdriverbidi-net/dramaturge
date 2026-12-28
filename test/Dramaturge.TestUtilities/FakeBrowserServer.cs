@@ -62,7 +62,8 @@ public sealed class FakeBrowserServer : IAsyncDisposable
     /// <returns>The URL.</returns>
     public Uri UrlFor(string name)
     {
-        return new Uri($"ws://localhost:{this.server.Port}{PathPrefix}{name}");
+        // The server listens on 127.0.0.1 only. Another process can listen on the same port at ::1, which localhost may reach.
+        return new Uri($"ws://127.0.0.1:{this.server.Port}{PathPrefix}{name}");
     }
 
     /// <summary>

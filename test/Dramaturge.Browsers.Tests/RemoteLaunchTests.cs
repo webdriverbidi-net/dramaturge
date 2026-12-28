@@ -30,7 +30,7 @@ public class RemoteLaunchTests
             ["flags"] = new List<bool> { true, false },
             ["nothing"] = null,
         };
-        Uri gridUrl = new($"http://user:p%40ss@localhost:{server.UrlFor("/").Port}/wd/hub");
+        Uri gridUrl = new($"http://user:p%40ss@127.0.0.1:{server.UrlFor("/").Port}/wd/hub");
         await using BrowserLauncher launcher = BrowserLauncher.Configure(BrowserKind.Chrome)
             .LaunchUsingRemoteGrid(gridUrl, options)
             .WithSessionCapability("browserVersion", "130")
