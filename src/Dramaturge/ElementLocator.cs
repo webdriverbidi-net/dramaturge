@@ -1449,7 +1449,7 @@ public sealed class ElementLocator
             return nodes;
         }
 
-        CallFunctionCommandParameters parameters = new("(...elements) => elements", new ContextTarget(this.Frame.Id) { Sandbox = this.Group.Options.SandboxName }, false)
+        CallFunctionCommandParameters parameters = new("(...elements) => elements", false, new ContextTarget(this.Frame.Id) { Sandbox = this.Group.Options.SandboxName })
         {
             SerializationOptions = new SerializationOptions() { MaxDomDepth = 0, IncludeShadowTree = IncludeShadowTreeSerializationOption.All },
         };
@@ -1937,7 +1937,7 @@ public sealed class ElementLocator
         }
 
         CssPoint scroll = await this.Frame.Page.MainFrame.GetScrollPositionAsync(budget).ConfigureAwait(false);
-        return new BoxClipRectangle() { X = left + scroll.X, Y = top + scroll.Y, Width = right - left, Height = bottom - top };
+        return new BoxClipRectangle(left + scroll.X, top + scroll.Y, right - left, bottom - top);
     }
 
     private Task ScrollIntoViewAsync(NodeRemoteValue node, bool onlyIfOutOfView, TimeBudget budget)

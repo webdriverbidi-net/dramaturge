@@ -107,7 +107,7 @@ internal sealed class HarRouter
     {
         try
         {
-            GetDataCommandParameters parameters = new(request.RequestId, DataType.Request) { CollectorId = this.collectorId, DisownCollectedData = true };
+            GetDataCommandParameters parameters = new(DataType.Request, request.RequestId) { CollectorId = this.collectorId, DisownCollectedData = true };
             GetDataCommandResult result = await this.group.Driver.Network.GetDataAsync(parameters).ConfigureAwait(false);
             return result.Bytes.ValueAsByteArray;
         }

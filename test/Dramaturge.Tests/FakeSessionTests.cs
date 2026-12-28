@@ -41,7 +41,7 @@ public class FakeSessionTests
         Assert.Equal("https://example.com/", tree.ContextTree[0].Url);
         BrowsingContextInfo child = Assert.Single(tree.ContextTree[0].Children!);
         Assert.Equal(frame.Id, child.BrowsingContextId);
-        Assert.Equal(tab.Id, child.Parent);
+        Assert.Equal(tab.Id, child.ParentId);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public class FakeSessionTests
         FakeContext tab = session.AddContext();
         List<string> arrivals = [];
         driver.BrowsingContext.OnNavigationCommitted.AddObserver(e => arrivals.Add($"committed:{e.Url}"));
-        driver.BrowsingContext.OnContextCreated.AddObserver(e => arrivals.Add($"created:{e.Parent}"));
+        driver.BrowsingContext.OnContextCreated.AddObserver(e => arrivals.Add($"created:{e.ParentId}"));
         driver.BrowsingContext.OnHistoryUpdated.AddObserver(e => arrivals.Add($"history:{e.Url}"));
 
         NavigateCommandResult navigated = await driver.BrowsingContext.NavigateAsync(new NavigateCommandParameters(tab.Id, "https://example.com/"), cancellationToken: TestContext.Current.CancellationToken);

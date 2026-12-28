@@ -61,7 +61,7 @@ public sealed class Mouse
         (double fromX, double fromY) = this.MoveTo(x, y);
         for (int step = 1; step <= steps; step++)
         {
-            source.Actions.Add(new PointerMoveAction() { X = fromX + ((x - fromX) * step / steps), Y = fromY + ((y - fromY) * step / steps) });
+            source.Actions.Add(new PointerMoveAction(fromX + ((x - fromX) * step / steps), fromY + ((y - fromY) * step / steps)));
         }
 
         return this.TraceAsync(Call("Mouse move", "{point}", "move", new TraceParameter("point", Describe(x, y))), cancellationToken, budget => this.PerformAsync(source, budget.CancellationToken));
@@ -137,7 +137,7 @@ public sealed class Mouse
     {
         (double atX, double atY) = this.Position;
         WheelSourceActions source = new(WheelSourceId);
-        source.Actions.Add(new WheelScrollAction() { X = (long)atX, Y = (long)atY, DeltaX = deltaX, DeltaY = deltaY });
+        source.Actions.Add(new WheelScrollAction((long)atX, (long)atY, deltaX, deltaY));
         return this.TraceAsync(Call("Mouse wheel", "{delta}", "wheel", new TraceParameter("delta", Describe(deltaX, deltaY))), cancellationToken, budget => this.PerformAsync(source, budget.CancellationToken));
     }
 
@@ -172,7 +172,7 @@ public sealed class Mouse
     {
         PointerSourceActions source = CreatePointerSource();
         this.MoveTo(x, y);
-        source.Actions.Add(new PointerMoveAction() { X = x, Y = y });
+        source.Actions.Add(new PointerMoveAction(x, y));
         for (int click = 0; click < clickCount; click++)
         {
             source.Actions.Add(new PointerDownAction((ulong)button));

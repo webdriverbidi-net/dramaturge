@@ -199,7 +199,7 @@ public class ReadTests
         AnswerScripts(session, Object(new JsonField("status", String("failure")), new JsonField("missingState", String("hidden"))), Object(new JsonField("status", String("success"))));
         session.RemoteEnd.AnswerWith("browsingContext.captureScreenshot", new JsonObject() { ["data"] = Convert.ToBase64String([1, 2, 3]) });
 
-        byte[] image = await time.DriveAsync(page.Locate(new CssLocator("div")).ScreenshotAsync(new ImageFormat() { Type = "image/jpeg", Quality = 0.5 }, cancellationToken: TestContext.Current.CancellationToken));
+        byte[] image = await time.DriveAsync(page.Locate(new CssLocator("div")).ScreenshotAsync(new ImageFormat("image/jpeg") { Quality = 0.5 }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal([1, 2, 3], image);
         Assert.Contains("['stable', 'visible']", (string?)session.RemoteEnd.CommandsFor("script.callFunction")[0]["params"]!["functionDeclaration"]);
@@ -222,7 +222,7 @@ public class ReadTests
             : FakeResponse.Failure("unsupported operation", "Non-top-level 'context' is currently not supported"));
         ElementLocator locator = frame.Locate(new CssLocator("div"));
 
-        byte[] first = await time.DriveAsync(locator.ScreenshotAsync(new ImageFormat() { Type = "image/jpeg" }, cancellationToken: TestContext.Current.CancellationToken));
+        byte[] first = await time.DriveAsync(locator.ScreenshotAsync(new ImageFormat("image/jpeg"), cancellationToken: TestContext.Current.CancellationToken));
         byte[] second = await time.DriveAsync(locator.ScreenshotAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal([1, 2, 3], first);

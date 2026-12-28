@@ -198,7 +198,7 @@ public sealed class CodeRecording : IAsyncDisposable
             recording.observers.Add(driver.BrowsingContext.OnDomContentLoaded.AddObserver(e => recording.OnDocumentLoaded(e.BrowsingContextId)));
             recording.observers.Add(driver.BrowsingContext.OnNavigationStarted.AddObserver(e => recording.OnPageEvent(e.BrowsingContextId, frame => frame == frame.Page.MainFrame && e.Url != "about:blank", page => recording.OnNavigationStartedAsync(page, e.NavigationId, e.Url))));
             recording.observers.Add(driver.BrowsingContext.OnNavigationCommitted.AddObserver(e => recording.CancelLookups(e.BrowsingContextId)));
-            recording.observers.Add(driver.BrowsingContext.OnContextCreated.AddObserver(e => recording.CancelLookups(e.Parent is null ? e.OriginalOpener : null)));
+            recording.observers.Add(driver.BrowsingContext.OnContextCreated.AddObserver(e => recording.CancelLookups(e.ParentId is null ? e.OriginalOpenerId : null)));
             recording.observers.Add(driver.BrowsingContext.OnNavigationCommitted.AddObserver(e => recording.OnPageEvent(e.BrowsingContextId, frame => frame == frame.Page.MainFrame, page => recording.OnNavigationCommittedAsync(page, e.NavigationId))));
             recording.observers.Add(driver.BrowsingContext.OnDownloadWillBegin.AddObserver(e => recording.OnPageEvent(e.BrowsingContextId, _ => true, page => recording.OnDownloadAsync(page, e.NavigationId))));
             recording.observers.Add(driver.BrowsingContext.OnUserPromptOpened.AddObserver(e => recording.OnPageEvent(e.BrowsingContextId, _ => true, page => recording.OnDialogAsync(page, e.PromptType, e.Message))));
@@ -209,7 +209,8 @@ public sealed class CodeRecording : IAsyncDisposable
         try
         {
             // Subscribing before installing in the documents already loaded, so that none of their messages is missed.
-            SubscribeCommandParameters subscription = new([driver.Script.OnMessage.EventName], userContexts: [browser.Id]);
+            SubscribeCommandParameters subscription = new(driver.Script.OnMessage.EventName);
+            subscription.UserContextIds.Add(browser.Id);
             recording.subscriptionId = (await driver.Session.SubscribeAsync(subscription, cancellationToken: cancellationToken).ConfigureAwait(false)).SubscriptionId;
         }
         catch

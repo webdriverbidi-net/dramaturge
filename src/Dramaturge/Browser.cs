@@ -508,10 +508,10 @@ public sealed class Browser
     /// <returns>A task that completes when the request has been handled.</returns>
     internal async Task HandleBlockedRequestAsync(Page? page, Frame? frame, BeforeRequestSentEventArgs e)
     {
-        List<RouteRegistration> stopping = page?.FindStoppingRoutes(e.Intercepts!) ?? [];
+        List<RouteRegistration> stopping = page?.FindStoppingRoutes(e.InterceptIds!) ?? [];
         lock (this.lockObject)
         {
-            stopping.AddRange(this.routes.FindAll(route => e.Intercepts!.Contains(route.InterceptId)));
+            stopping.AddRange(this.routes.FindAll(route => e.InterceptIds!.Contains(route.InterceptId)));
         }
 
         Route routed = new(this, page, frame, e.Request);
@@ -594,7 +594,7 @@ public sealed class Browser
     private Task SetDownloadBehaviorAsync(DownloadBehavior? behavior, CancellationToken cancellationToken)
     {
         SetDownloadBehaviorCommandParameters parameters = new() { DownloadBehavior = behavior };
-        parameters.UserContexts.Add(this.Id);
+        parameters.UserContextIds.Add(this.Id);
         return this.Group.Driver.Browser.SetDownloadBehaviorAsync(parameters, cancellationToken: cancellationToken);
     }
 
@@ -613,7 +613,7 @@ public sealed class Browser
 
     private async Task<RouteRegistration> AddHarRouteCoreAsync(string harPath, Func<RequestData, bool> matches, string description, HarRouteOptions? options, CancellationToken cancellationToken)
     {
-        HarRouter router = await HarRouter.CreateAsync(this.Group, harPath, options, parameters => parameters.UserContexts.Add(this.Id), cancellationToken).ConfigureAwait(false);
+        HarRouter router = await HarRouter.CreateAsync(this.Group, harPath, options, parameters => parameters.UserContextIds.Add(this.Id), cancellationToken).ConfigureAwait(false);
         try
         {
             return await this.AddRouteCoreAsync(matches, $"{description} from the HAR {Path.GetFileName(harPath)}", router.HandleAsync, options?.Filter, cancellationToken, router.RemoveAsync).ConfigureAwait(false);
