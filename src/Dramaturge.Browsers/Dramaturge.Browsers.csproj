@@ -42,7 +42,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="WebDriverBiDi" Version="0.0.70" />
+    <PackageReference Include="WebDriverBiDi" Version="0.0.72" />
   </ItemGroup>
 
   <ItemGroup>
